@@ -17,9 +17,9 @@ from infra.postgres.gold_repository import PostgresGoldRepositoryError, Postgres
 
 def _set_valid_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PGHOST", "10.10.1.3")
-    monkeypatch.setenv("PGPORT", "54321")
-    monkeypatch.setenv("PGUSER", "crypto-loader")
-    monkeypatch.setenv("PGDATABASE", "market_data")
+    monkeypatch.setenv("PGPORT", "5432")
+    monkeypatch.setenv("PGUSER", "crypto_writer")
+    monkeypatch.setenv("PGDATABASE", "crypto_loader")
     monkeypatch.setenv("PGPASSWORD", "fake-secret")
 
 

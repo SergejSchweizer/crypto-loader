@@ -44,6 +44,7 @@ def _admin_probe_table(admin_dsn: str, table_name: str) -> Iterator[None]:
                     table, sql.Identifier(APP_ROLE)
                 )
             )
+            cursor.execute(sql.SQL("GRANT SELECT ON TABLE {} TO crypto_reader").format(table))
         try:
             yield
         finally:
@@ -69,6 +70,11 @@ def test_real_runtime_catalog_and_exact_grants() -> None:
                 "SELECT rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls, rolcanlogin, rolinherit "
                 "FROM pg_roles WHERE rolname = %s",
                 (APP_ROLE,),
+            )
+            assert cursor.fetchone() == (False, False, False, False, False, True, False)
+            cursor.execute(
+                "SELECT rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls, rolcanlogin, rolinherit "
+                "FROM pg_roles WHERE rolname = 'crypto_reader'"
             )
             assert cursor.fetchone() == (False, False, False, False, False, True, False)
             cursor.execute(
@@ -100,6 +106,26 @@ def test_real_runtime_catalog_and_exact_grants() -> None:
         expected.update((schema_name, table_name, privilege) for privilege in privileges)
     assert grants == expected
 
+    reader_dsn = _required_test_dsn("TEST_POSTGRES_READER_DSN")
+    with psycopg.connect(admin_dsn) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT table_schema, table_name, privilege_type FROM information_schema.role_table_grants "
+                "WHERE grantee = 'crypto_reader' AND table_schema IN (%s, %s)",
+                (CONSUMER_SCHEMA, SYNC_SCHEMA),
+            )
+            reader_grants = {(str(row[0]), str(row[1]), str(row[2])) for row in cursor.fetchall()}
+    expected_reader_grants = {
+        (schema_name, table_name, "SELECT") for schema_name, table_name in tables if schema_name == CONSUMER_SCHEMA
+    }
+    assert reader_grants == expected_reader_grants
+    with psycopg.connect(reader_dsn) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT has_schema_privilege(current_user, %s, 'USAGE')", (CONSUMER_SCHEMA,))
+            assert cursor.fetchone() == (True,)
+            cursor.execute("SELECT has_schema_privilege(current_user, %s, 'USAGE')", (SYNC_SCHEMA,))
+            assert cursor.fetchone() == (False,)
+
 
 def test_real_runtime_allows_dml_and_denies_create_alter_drop() -> None:
     """Exercise normal consumer mutations and prohibited DDL as the actual runtime role."""
@@ -128,3 +154,25 @@ def test_real_runtime_allows_dml_and_denies_create_alter_drop() -> None:
         )
         _assert_runtime_ddl_denied(runtime_dsn, sql.SQL("ALTER TABLE {} ADD COLUMN forbidden BIGINT").format(table))
         _assert_runtime_ddl_denied(runtime_dsn, sql.SQL("DROP TABLE {}").format(table))
+
+
+def test_real_reader_can_select_but_cannot_write_or_read_sync_state() -> None:
+    """The consumer role sees Gold rows but no mutation or sync metadata privileges."""
+
+    admin_dsn = _required_test_dsn("TEST_POSTGRES_ADMIN_DSN")
+    reader_dsn = _required_test_dsn("TEST_POSTGRES_READER_DSN")
+    table_name = f"pr86_reader_probe_{uuid.uuid4().hex}"
+    table = sql.Identifier(CONSUMER_SCHEMA, table_name)
+    with _admin_probe_table(admin_dsn, table_name):
+        with psycopg.connect(reader_dsn, autocommit=False) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(sql.SQL("SELECT count(*) FROM {}").format(table))
+                assert cursor.fetchone() == (0,)
+                with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                    cursor.execute(
+                        sql.SQL("INSERT INTO {} VALUES ('test', 'BTC', '2026-01-01T00:00:00Z', 1)").format(table)
+                    )
+                connection.rollback()
+                with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                    cursor.execute(sql.SQL("SELECT * FROM {}").format(sql.Identifier(SYNC_SCHEMA, "gold_sync_state")))
+                connection.rollback()

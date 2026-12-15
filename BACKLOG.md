@@ -50,7 +50,7 @@ volatility_index_snapshot_1m
 
 Parquet Gold remains the canonical source of truth. The active PostgreSQL stack below adds a rebuildable serving-plane replica after Gold; it does not move canonical ownership away from Parquet.
 
-The PostgreSQL endpoint is exactly `10.10.1.3:54321`. The dedicated runtime LOGIN role is exactly `crypto-loader`. The operational password is supplied only from protected runtime configuration/environment and must never be committed, printed, logged, embedded in examples, placed in command-line arguments, or persisted in sync metadata. Administrator credentials are separate from application runtime credentials.
+The PostgreSQL endpoint is exactly `10.10.1.3:5432`, database `crypto_loader`. Gold consumer tables live in schema `crypto_loader`; sync metadata lives in `crypto_loader_sync`. The dedicated runtime writer LOGIN role is `crypto_writer`; read-only consumers use `crypto_reader`. Operational passwords are supplied only from protected runtime configuration/environment and must never be committed, printed, logged, embedded in examples, placed in command-line arguments, or persisted in sync metadata. Administrator credentials are separate from application runtime credentials.
 
 PostgreSQL consumer data lives in schema `crypto_loader`. Synchronization state lives separately in schema `crypto_loader_sync`. Every registered current Gold dataset maps one-to-one to a consumer table whose name is derived deterministically from the dataset ID by replacing `.` with `_`, for example:
 
@@ -284,7 +284,7 @@ Allowed files: `.github/workflows/ci.yml`, PostgreSQL integration fixtures/tests
 Description:
 - R1: Provision a disposable supported PostgreSQL service in required PR/main integration jobs with test-only credentials and readiness checks.
 - R2: Execute real-psycopg tests for session UTC, DDL/catalog introspection, transactions/rollback, advisory locks, microsecond timestamps, and consumer/sync-state operations; no silent skip when PostgreSQL is unavailable.
-- R3: Keep `10.10.1.3:54321` unreachable from required CI and keep provider network tests excluded.
+- R3: Keep `10.10.1.3:5432` unreachable from required CI and keep provider network tests excluded.
 
 Acceptance:
 - A1 (verifies R1): CI fails if its disposable PostgreSQL service cannot become ready.
@@ -383,7 +383,7 @@ Allowed files: `infra/postgres/provisioning.sql`, `scripts/provision_postgres_sy
 
 Description:
 - R1: Move schema/table creation and migrations to the explicit administrator provisioning path; runtime `gold-sync-postgres` must not require or execute DDL.
-- R2: Make schemas/admin-owned or otherwise non-runtime-owned and revoke runtime `CREATE`; grant `crypto-loader` only the exact USAGE plus table DML/SELECT permissions needed for current consumer, digest, and state operations.
+- R2: Keep schemas administrator-owned and revoke runtime `CREATE`; grant `crypto_writer` only the exact schema USAGE and table DML permissions needed for consumer, digest, and state operations, and grant `crypto_reader` SELECT only on consumer tables.
 - R3: Add real permission probes proving runtime cannot CREATE/DROP/ALTER unrelated objects and can still perform every normal sync mutation.
 
 Acceptance:

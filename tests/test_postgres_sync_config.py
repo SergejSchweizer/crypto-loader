@@ -8,9 +8,9 @@ from application.postgres_sync.config import PostgresSyncConfig
 def _runtime() -> dict[str, object]:
     return {
         "PGHOST": "10.10.1.3",
-        "PGPORT": "54321",
-        "PGUSER": "crypto-loader",
-        "PGDATABASE": "market_data",
+        "PGPORT": "5432",
+        "PGUSER": "crypto_writer",
+        "PGDATABASE": "crypto_loader",
         "PGPASSWORD": "fake-runtime-secret",
     }
 
@@ -18,9 +18,9 @@ def _runtime() -> dict[str, object]:
 def test_runtime_only_configuration() -> None:
     config = PostgresSyncConfig.from_sources(environment={}, runtime_values=_runtime())
     assert config.host == "10.10.1.3"
-    assert config.port == 54321
-    assert config.user == "crypto-loader"
-    assert config.database == "market_data"
+    assert config.port == 5432
+    assert config.user == "crypto_writer"
+    assert config.database == "crypto_loader"
     assert config.as_env() == {key: str(value) for key, value in _runtime().items()}
     assert config.statement_timeout_ms == 3_600_000
     assert config.idle_in_transaction_session_timeout_ms == 3_600_000
@@ -31,17 +31,17 @@ def test_runtime_only_configuration() -> None:
 
 def test_environment_overrides_runtime_values() -> None:
     runtime = _runtime()
-    runtime["PGDATABASE"] = "runtime_db"
-    config = PostgresSyncConfig.from_sources(environment={"PGDATABASE": "env_db"}, runtime_values=runtime)
-    assert config.database == "env_db"
+    runtime["PGPASSWORD"] = "runtime-secret"
+    config = PostgresSyncConfig.from_sources(environment={"PGPASSWORD": "environment-secret"}, runtime_values=runtime)
+    assert config.password == "environment-secret"
 
 
 @pytest.mark.parametrize(
     ("key", "value"),
     [
         ("PGHOST", "localhost"),
-        ("PGPORT", "5432"),
-        ("PGUSER", "postgres"),
+        ("PGPORT", "5433"),
+        ("PGUSER", "crypto-loader"),
         ("PGDATABASE", ""),
         ("PGPASSWORD", ""),
     ],

@@ -407,18 +407,18 @@ def test_apply_env_from_config_exports_postgres_runtime_values(monkeypatch: pyte
         {
             "env": {
                 "PGHOST": "10.10.1.3",
-                "PGPORT": 54321,
-                "PGUSER": "crypto-loader",
-                "PGDATABASE": "postgres",
+                "PGPORT": 5432,
+                "PGUSER": "crypto_writer",
+                "PGDATABASE": "crypto_loader",
                 "PGPASSWORD": "local-only",
             }
         }
     )
 
     assert module.os.environ["PGHOST"] == "10.10.1.3"
-    assert module.os.environ["PGPORT"] == "54321"
-    assert module.os.environ["PGUSER"] == "crypto-loader"
-    assert module.os.environ["PGDATABASE"] == "postgres"
+    assert module.os.environ["PGPORT"] == "5432"
+    assert module.os.environ["PGUSER"] == "crypto_writer"
+    assert module.os.environ["PGDATABASE"] == "crypto_loader"
     assert module.os.environ["PGPASSWORD"] == "local-only"
 
 
@@ -431,9 +431,9 @@ def test_apply_env_from_config_falls_back_to_protected_config(
     fallback_config.write_text(
         "env:\n"
         "  PGHOST: 10.10.1.3\n"
-        "  PGPORT: 54321\n"
-        "  PGUSER: crypto-loader\n"
-        "  PGDATABASE: postgres\n"
+        "  PGPORT: 5432\n"
+        "  PGUSER: crypto_writer\n"
+        "  PGDATABASE: crypto_loader\n"
         "  PGPASSWORD: protected-secret\n",
         encoding="utf-8",
     )
@@ -447,9 +447,9 @@ def test_apply_env_from_config_falls_back_to_protected_config(
     )
 
     assert module.os.environ["PGHOST"] == "10.10.1.3"
-    assert module.os.environ["PGPORT"] == "54321"
+    assert module.os.environ["PGPORT"] == "5432"
     assert module.os.environ["PGUSER"] == "shell-user"
-    assert module.os.environ["PGDATABASE"] == "postgres"
+    assert module.os.environ["PGDATABASE"] == "crypto_loader"
     assert module.os.environ["PGPASSWORD"] == "protected-secret"
 
 

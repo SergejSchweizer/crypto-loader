@@ -7,8 +7,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 POSTGRES_HOST = "10.10.1.3"
-POSTGRES_PORT = 54321
-POSTGRES_ROLE = "crypto-loader"
+POSTGRES_PORT = 5432
+POSTGRES_ROLE = "crypto_writer"
 _REQUIRED_KEYS = ("PGHOST", "PGPORT", "PGUSER", "PGDATABASE", "PGPASSWORD")
 _TIMEOUT_DEFAULTS = {
     "PGCONNECT_TIMEOUT_S": 10,

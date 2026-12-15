@@ -246,15 +246,26 @@ def _write_publication_result(path: Path, artifacts: list[Path]) -> None:
 
 def test_declared_inventory_excludes_retained_stale_extended_lineage(tmp_path: Path) -> None:
     current = _write_candidate(tmp_path, dataset_id="gold.history.full.m1")
-    _write_candidate(tmp_path, dataset_id="gold.history.extended.m1")
+    extended = _write_candidate(tmp_path, dataset_id="gold.history.extended.m1")
     result_path = tmp_path / "publication-result.json"
-    _write_publication_result(result_path, [current])
+    _write_publication_result(result_path, [current, extended])
 
     snapshots = discover_declared_gold_lineages(tmp_path, result_path)
 
     assert [(item.lineage.dataset_id, item.lineage.exchange, item.lineage.symbol) for item in snapshots] == [
         ("gold.history.full.m1", "deribit", "BTC")
     ]
+
+
+def test_current_inventory_excludes_extended_and_non_history_datasets(tmp_path: Path) -> None:
+    canonical = _write_candidate(tmp_path, dataset_id="gold.history.full.m1")
+    _write_candidate(tmp_path, dataset_id="gold.history.extended.m1")
+    _write_candidate(tmp_path, dataset_id="gold.live.full.m1")
+
+    snapshots = discover_current_gold_lineages(tmp_path)
+
+    assert [snapshot.lineage.dataset_id for snapshot in snapshots] == ["gold.history.full.m1"]
+    assert snapshots[0].artifact_path == canonical.resolve()
 
 
 def test_declared_inventory_rejects_duplicate_lineages(tmp_path: Path) -> None:
@@ -341,7 +352,7 @@ def test_declared_inventory_requires_matching_artifact_pair_and_manifest_lineage
 
 def test_all_declared_artifacts_are_certified_before_repository_mutation(tmp_path: Path) -> None:
     first = _write_candidate(tmp_path, dataset_id="gold.history.full.m1")
-    tampered = _write_candidate(tmp_path, dataset_id="gold.history.extended.m1")
+    tampered = _write_candidate(tmp_path, dataset_id="gold.history.full.m5")
     result_path = tmp_path / "publication-result.json"
     _write_publication_result(result_path, [first, tampered])
     tampered.write_bytes(tampered.read_bytes() + b"tampered")
