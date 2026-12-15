@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from email.message import Message
+from http.client import RemoteDisconnected
 from urllib.error import HTTPError, URLError
 
 import pytest
@@ -35,6 +36,24 @@ def test_get_json_retries_on_url_error_then_succeeds(monkeypatch: pytest.MonkeyP
         calls["count"] += 1
         if calls["count"] == 1:
             raise URLError("timed out")
+        return _FakeResponse('{"ok": true}')
+
+    monkeypatch.setattr(http_client, "urlopen", fake_urlopen)
+    monkeypatch.setattr(http_client, "_retry_sleep", lambda attempt, backoff_s: None)
+
+    payload = get_json("https://example.com", max_retries=2, retry_backoff_s=0.0)
+    assert payload == {"ok": True}
+    assert calls["count"] == 2
+
+
+def test_get_json_retries_on_remote_disconnect_then_succeeds(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: dict[str, int] = {"count": 0}
+
+    def fake_urlopen(url: str, timeout: float) -> _FakeResponse:
+        del url, timeout
+        calls["count"] += 1
+        if calls["count"] == 1:
+            raise RemoteDisconnected("Remote end closed connection without response")
         return _FakeResponse('{"ok": true}')
 
     monkeypatch.setattr(http_client, "urlopen", fake_urlopen)
