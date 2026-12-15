@@ -34,11 +34,7 @@ def main() -> int:
     admin = conninfo_to_dict(admin_dsn)
     runtime = conninfo_to_dict(runtime_dsn)
     reader = conninfo_to_dict(reader_dsn)
-    if any(
-        admin.get(key) != other.get(key)
-        for other in (runtime, reader)
-        for key in ("host", "port", "dbname")
-    ):
+    if any(admin.get(key) != other.get(key) for other in (runtime, reader) for key in ("host", "port", "dbname")):
         raise ValueError("CI PostgreSQL admin/runtime/reader DSNs must target the same database")
     if runtime.get("user") != APP_ROLE or not runtime.get("password"):
         raise ValueError("CI PostgreSQL runtime DSN must configure the crypto_writer role and password")

@@ -116,9 +116,7 @@ def test_real_runtime_catalog_and_exact_grants() -> None:
             )
             reader_grants = {(str(row[0]), str(row[1]), str(row[2])) for row in cursor.fetchall()}
     expected_reader_grants = {
-        (schema_name, table_name, "SELECT")
-        for schema_name, table_name in tables
-        if schema_name == CONSUMER_SCHEMA
+        (schema_name, table_name, "SELECT") for schema_name, table_name in tables if schema_name == CONSUMER_SCHEMA
     }
     assert reader_grants == expected_reader_grants
     with psycopg.connect(reader_dsn) as connection:
@@ -176,9 +174,5 @@ def test_real_reader_can_select_but_cannot_write_or_read_sync_state() -> None:
                     )
                 connection.rollback()
                 with pytest.raises(psycopg.errors.InsufficientPrivilege):
-                    cursor.execute(
-                        sql.SQL("SELECT * FROM {}").format(
-                            sql.Identifier(SYNC_SCHEMA, "gold_sync_state")
-                        )
-                    )
+                    cursor.execute(sql.SQL("SELECT * FROM {}").format(sql.Identifier(SYNC_SCHEMA, "gold_sync_state")))
                 connection.rollback()

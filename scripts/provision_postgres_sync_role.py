@@ -277,19 +277,13 @@ def _grant_runtime_table_privileges(
             cursor.execute(sql.SQL("GRANT SELECT ON TABLE {} TO {}").format(table, sql.Identifier(READER_ROLE)))
 
     cursor.execute(
-        sql.SQL("REVOKE ALL ON SCHEMA {} FROM {}").format(
-            sql.Identifier(CONSUMER_SCHEMA), sql.Identifier(READER_ROLE)
-        )
+        sql.SQL("REVOKE ALL ON SCHEMA {} FROM {}").format(sql.Identifier(CONSUMER_SCHEMA), sql.Identifier(READER_ROLE))
     )
     cursor.execute(
-        sql.SQL("REVOKE ALL ON SCHEMA {} FROM {}").format(
-            sql.Identifier(SYNC_SCHEMA), sql.Identifier(READER_ROLE)
-        )
+        sql.SQL("REVOKE ALL ON SCHEMA {} FROM {}").format(sql.Identifier(SYNC_SCHEMA), sql.Identifier(READER_ROLE))
     )
     cursor.execute(
-        sql.SQL("GRANT USAGE ON SCHEMA {} TO {}").format(
-            sql.Identifier(CONSUMER_SCHEMA), sql.Identifier(READER_ROLE)
-        )
+        sql.SQL("GRANT USAGE ON SCHEMA {} TO {}").format(sql.Identifier(CONSUMER_SCHEMA), sql.Identifier(READER_ROLE))
     )
 
 
@@ -304,11 +298,7 @@ def _expected_table_grants(tables: tuple[tuple[str, str], ...]) -> set[tuple[str
 
 
 def _expected_reader_table_grants(tables: tuple[tuple[str, str], ...]) -> set[tuple[str, str, str]]:
-    return {
-        (schema_name, table_name, "SELECT")
-        for schema_name, table_name in tables
-        if schema_name == CONSUMER_SCHEMA
-    }
+    return {(schema_name, table_name, "SELECT") for schema_name, table_name in tables if schema_name == CONSUMER_SCHEMA}
 
 
 def _validate_runtime_contract(
