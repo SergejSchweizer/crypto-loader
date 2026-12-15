@@ -521,6 +521,11 @@ def test_stream_reconcile_stages_source_and_applies_set_based_delta_atomically()
     assert (result.inserted, result.updated, result.deleted, result.unchanged) == (1, 0, 1, 0)
     assert result.status == "synchronized"
     queries = [query for query, _ in connection.trace]
+    parallel_limit_index = queries.index("SET LOCAL max_parallel_workers_per_gather = 0")
+    target_validation_index = next(
+        index for index, query in enumerate(queries) if "LEFT JOIN" in query and "gold_row_hashes" in query
+    )
+    assert parallel_limit_index < target_validation_index
     assert any(query.startswith("CREATE TEMP TABLE") for query in queries)
     assert any(query.startswith("EXECUTEMANY INSERT INTO pg_temp.") for query in queries)
     stage_index = next(
