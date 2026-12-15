@@ -1001,6 +1001,7 @@ class PostgresGoldSyncRepository:
             try:
                 lock_key = f"{lineage.dataset_id}|{lineage.exchange}|{lineage.symbol}"
                 cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (lock_key,))
+                cursor.execute("SET LOCAL max_parallel_workers_per_gather = 0")
                 stage = "catalog validation"
                 _verify_owned_catalog(cursor, expected_tables)
                 stage = "checkpoint read"
