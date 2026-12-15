@@ -226,21 +226,12 @@ def fetch_candles_all_history(
             ]
         )
 
-    try:
-        rows = deribit.fetch_klines_all(
-            symbol=symbol,
-            market=market,
-            interval=normalized_interval,
-            on_page=_on_page if on_history_chunk is not None else None,
-        )
-    except TypeError as exc:
-        if "on_page" not in str(exc):
-            raise
-        rows = deribit.fetch_klines_all(
-            symbol=symbol,
-            market=market,
-            interval=normalized_interval,
-        )
+    rows = deribit.fetch_klines_all(
+        symbol=symbol,
+        market=market,
+        interval=normalized_interval,
+        on_page=_on_page if on_history_chunk is not None else None,
+    )
 
     return [
         parse_kline(exchange=exchange, symbol=normalized_symbol, interval=normalized_interval, row=row) for row in rows

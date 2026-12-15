@@ -7,7 +7,6 @@ import logging
 from collections.abc import Callable
 from typing import Any, cast
 
-from api.commands import loader_compat as _loader_compat
 from api.commands import loader_fetchers as _loader_fetchers
 from api.commands import loader_output_utils as _loader_output_utils
 from api.commands import loader_parser as _loader_parser
@@ -21,6 +20,9 @@ from api.commands.loader_dataset_handlers import (
 from api.commands.loader_execution import FetchAllTaskGroupsResult
 from api.commands.loader_execution import fetch_all_task_groups as fetch_all_task_groups_execution
 from api.commands.loader_fetchers import BronzeSymbolFetchDependencies
+from api.commands.loader_planning import (
+    build_bronze_fetch_plan as _build_bronze_fetch_plan,
+)
 from api.commands.loader_workflow import BronzeWorkflowDependencies
 from api.commands.loader_workflow import run_bronze_build as _run_bronze_build_workflow
 from application.datasets import dataset_spec
@@ -41,6 +43,22 @@ from application.services.bronze_runtime_service import (
     BronzeRuntimeBoundsContext,
     resolve_symbol_start_open_ms_bound,
 )
+from application.services.bronze_runtime_service import (
+    bronze_checkpoint_fingerprint as _bronze_checkpoint_fingerprint,
+)
+from application.services.bronze_runtime_service import (
+    bronze_checkpoint_path as _bronze_checkpoint_path,
+)
+from application.services.bronze_runtime_service import (
+    build_bronze_execution_policy as _build_bronze_execution_policy_impl,
+)
+from application.services.bronze_runtime_service import (
+    load_bronze_checkpoint as _load_bronze_checkpoint,
+)
+from application.services.bronze_runtime_service import (
+    write_bronze_checkpoint as _write_bronze_checkpoint,
+)
+from application.services.fetch_runtime_policy import fetch_concurrency
 from application.services.fetch_service import (
     fetch_candle_tasks_parallel,
     fetch_funding_tasks_parallel,
@@ -103,22 +121,10 @@ _last_closed_open_ms = last_closed_open_ms
 _missing_ranges_ms = missing_ranges_ms
 _serialize_candle = _loader_output_utils.serialize_candle
 _sidecar_path_list = _loader_output_utils.sidecar_path_list
-_sanitize_symbols = _loader_compat.sanitize_symbols
-_resolved_symbol_groups = _loader_compat.resolved_symbol_groups
-_build_bronze_fetch_plan = _loader_compat.build_bronze_fetch_plan
-_build_bronze_execution_policy = _loader_compat.build_bronze_execution_policy
-_task_key_tuple_to_string = _loader_compat.task_key_tuple_to_string
-_volatility_task_key_map = _loader_compat.volatility_task_key_map
-_dataset_task_key_maps = _loader_compat.dataset_task_key_maps
-_hydrate_checkpoint_aliases = _loader_compat.hydrate_checkpoint_aliases
-_bronze_checkpoint_fingerprint = _loader_compat.bronze_checkpoint_fingerprint
-_bronze_checkpoint_path = _loader_compat.bronze_checkpoint_path
-_load_bronze_checkpoint = _loader_compat.load_bronze_checkpoint
-_write_bronze_checkpoint = _loader_compat.write_bronze_checkpoint
-_parse_start_date_to_open_ms = _loader_compat.parse_start_date_to_open_ms
-_canonical_symbol_key = _loader_compat.canonical_symbol_key
-_parse_symbol_start_dates = _loader_compat.parse_symbol_start_dates
-_parse_exchange_symbol_start_dates = _loader_compat.parse_exchange_symbol_start_dates
+
+
+def _build_bronze_execution_policy() -> Any:
+    return _build_bronze_execution_policy_impl(configured_concurrency=fetch_concurrency())
 
 
 def _current_runtime_bounds_context() -> BronzeRuntimeBoundsContext:
@@ -508,7 +514,6 @@ def _bronze_workflow_dependencies() -> BronzeWorkflowDependencies:
         bronze_checkpoint_path=_bronze_checkpoint_path,
         bronze_checkpoint_fingerprint=_bronze_checkpoint_fingerprint,
         load_bronze_checkpoint=_load_bronze_checkpoint,
-        hydrate_checkpoint_aliases=_hydrate_checkpoint_aliases,
         write_bronze_checkpoint=_write_bronze_checkpoint,
         fetch_all_task_groups=_fetch_all_task_groups,
         persist_loader_outputs=persist_loader_outputs_dto,

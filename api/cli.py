@@ -83,7 +83,6 @@ _TAIL_DELTA_ONLY = False
 _BRONZE_START_OPEN_MS: int | None = None
 _BRONZE_SYMBOL_START_OPEN_MS: dict[str, int] = {}
 _BRONZE_EXCHANGE_SYMBOL_START_OPEN_MS: dict[str, int] = {}
-_BRONZE_CONFIG_ALIASES: tuple[str, ...] = ("bronze-build", "bronze-ingest", "loader")
 _DEBUG_BY_DEFAULT_COMMANDS: frozenset[str] = frozenset({"bronze-build", "silver-build", "gold-build"})
 
 
@@ -278,16 +277,10 @@ def _apply_yaml_defaults(
 
 
 def _resolve_command_config(command: str, config: dict[str, object]) -> object:
-    """Resolve command config section, including compatibility aliases."""
+    """Resolve the canonical YAML section for a CLI command."""
 
-    if command != "bronze-build":
-        section = config.get(command)
-        return cast(dict[str, object], section) if isinstance(section, dict) else None
-    for candidate in _BRONZE_CONFIG_ALIASES:
-        section = config.get(candidate)
-        if isinstance(section, dict):
-            return cast(dict[str, object], section)
-    return None
+    section = config.get(command)
+    return cast(dict[str, object], section) if isinstance(section, dict) else None
 
 
 def _apply_env_from_config(config: dict[str, object]) -> None:
@@ -322,7 +315,7 @@ def main() -> None:
     parser = build_parser()
     args = parser.parse_args()
     command = cast(str, args.command)
-    if command == "bronze-build" and not any(alias in config_data for alias in _BRONZE_CONFIG_ALIASES):
+    if command == "bronze-build" and "bronze-build" not in config_data:
         raise ValueError("config.yaml missing required section: bronze-build")
     command_parser = _subparser_for_command(parser, command)
     if command_parser is not None:

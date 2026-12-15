@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from api.commands.loader_checkpoint import apply_checkpoint_filter, has_checkpoint_state
+from application.services.bronze_runtime_service import apply_checkpoint_filter, has_checkpoint_state
 
 
 def _serialize(parts: tuple[object, ...]) -> str:

@@ -157,7 +157,10 @@ def test_fetch_deribit_routes_spot_ohlcv_and_perp_symbols(
 def test_fetch_all_history_deribit(monkeypatch: pytest.MonkeyPatch) -> None:
     from ingestion.exchanges import deribit as deribit_exchange
 
-    def fake_fetch_klines_all_deribit(symbol: str, market: str, interval: str) -> list[list[object]]:
+    def fake_fetch_klines_all_deribit(
+        symbol: str, market: str, interval: str, on_page: object | None = None
+    ) -> list[list[object]]:
+        del on_page
         assert symbol == "BTC"
         assert market == "perp"
         assert interval == "1m"
@@ -296,17 +299,19 @@ def test_spot_adapter_delegates_capabilities_and_rejects_unsupported_exchange() 
             helper(*args)  # type: ignore[arg-type]
 
 
-def test_fetch_candles_all_history_supports_legacy_fetcher_and_chunks(monkeypatch: pytest.MonkeyPatch) -> None:
-    """History reads retain compatibility with fetchers that predate the page callback."""
+def test_fetch_candles_all_history_requires_page_callback_signature(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An exchange adapter without the page callback fails explicitly."""
 
-    row = [0, "1", "1", "1", "1", "1", 59_999, None, 1]
+    calls = 0
 
-    def _legacy_fetcher(**kwargs: object) -> list[list[object]]:
+    def _old_signature(**kwargs: object) -> list[list[object]]:
+        nonlocal calls
+        calls += 1
         if "on_page" in kwargs:
             raise TypeError("unexpected keyword argument 'on_page'")
-        return [row]
+        return []
 
-    monkeypatch.setattr(deribit, "fetch_klines_all", _legacy_fetcher)
-    rows = fetch_candles_all_history("deribit", "BTC", "1m", "perp", on_history_chunk=lambda _rows: None)
-    assert len(rows) == 1
-    assert rows[0].quote_volume is None
+    monkeypatch.setattr(deribit, "fetch_klines_all", _old_signature)
+    with pytest.raises(TypeError, match="on_page"):
+        fetch_candles_all_history("deribit", "BTC", "1m", "perp", on_history_chunk=lambda _rows: None)
+    assert calls == 1

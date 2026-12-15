@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import logging
-from typing import cast
 
 import pytest
 
@@ -17,7 +16,7 @@ def gold_args(
     retention_keep_versions: int = 3,
     maxprocesses: int = 4,
     no_json_output: bool = False,
-    dataset_id: str = "gold.market.full.m1",
+    dataset_id: str = "gold.history.full.m1",
 ) -> argparse.Namespace:
     """Build the minimal argparse namespace used by gold-build command tests."""
 
@@ -39,27 +38,13 @@ def gold_args(
 
 
 def test_resolve_dataset_ids_returns_single_when_explicit() -> None:
-    assert gold_cmd._resolve_dataset_ids("gold.market.full.m1") == ["gold.market.full.m1"]
     assert gold_cmd._resolve_dataset_ids("gold.history.full.m1") == ["gold.history.full.m1"]
     assert gold_cmd._resolve_dataset_ids("gold.history.extended.m1") == ["gold.history.extended.m1"]
-    assert gold_cmd._resolve_dataset_ids("gold.history.extended.m5") == ["gold.history.extended.m5"]
-    assert gold_cmd._resolve_dataset_ids("gold.history.extended.m30") == ["gold.history.extended.m30"]
-    assert gold_cmd._resolve_dataset_ids("gold.history.extended.h1") == ["gold.history.extended.h1"]
-    assert gold_cmd._resolve_dataset_ids("gold.history.extended_full.m1") == ["gold.history.extended_full.m1"]
-    assert gold_cmd._resolve_dataset_ids("gold.market.regime_features.m1") == ["gold.market.regime_features.m1"]
-    assert gold_cmd._resolve_dataset_ids("gold.market.prediction_targets.m1") == ["gold.market.prediction_targets.m1"]
-    assert gold_cmd._resolve_dataset_ids("gold.live.volatility_features.m1") == ["gold.live.volatility_features.m1"]
-    assert gold_cmd._resolve_dataset_ids("gold.live.microstructure_features.m1") == [
-        "gold.live.microstructure_features.m1"
-    ]
-    assert gold_cmd._resolve_dataset_ids("gold.live.extended.m1") == ["gold.live.extended.m1"]
-    assert gold_cmd._resolve_dataset_ids("gold.live.extended.m5") == ["gold.live.extended.m5"]
-    assert gold_cmd._resolve_dataset_ids("gold.live.extended.m30") == ["gold.live.extended.m30"]
-    assert gold_cmd._resolve_dataset_ids("gold.live.extended.h1") == ["gold.live.extended.h1"]
-    assert gold_cmd._resolve_dataset_ids("gold.live.full.m1") == ["gold.live.full.m1"]
-    assert gold_cmd._resolve_dataset_ids("gold.live.full.m5") == ["gold.live.full.m5"]
-    assert gold_cmd._resolve_dataset_ids("gold.live.full.m30") == ["gold.live.full.m30"]
-    assert gold_cmd._resolve_dataset_ids("gold.live.full.h1") == ["gold.live.full.h1"]
+
+
+def test_resolve_dataset_ids_rejects_unregistered_families() -> None:
+    with pytest.raises(ValueError, match="Unsupported Gold dataset_id"):
+        gold_cmd._resolve_dataset_ids("gold.market.full.m1")
 
 
 def test_resolve_dataset_ids_returns_sorted_supported_when_missing() -> None:
@@ -81,10 +66,6 @@ def test_run_gold_build_excludes_configured_dataset_ids(monkeypatch: pytest.Monk
     args = gold_args(dataset_id=None)
     excluded_dataset_ids = [
         "gold.history.extended.m1",
-        "gold.history.extended.m5",
-        "gold.history.extended.m30",
-        "gold.history.extended.h1",
-        "gold.history.extended_full.m1",
     ]
     args.exclude_dataset_id = excluded_dataset_ids
 
@@ -92,26 +73,6 @@ def test_run_gold_build_excludes_configured_dataset_ids(monkeypatch: pytest.Monk
 
     assert not set(excluded_dataset_ids).intersection(scheduled_dataset_ids)
     assert "gold.history.full.m1" in scheduled_dataset_ids
-
-
-def test_order_dataset_ids_with_dependencies_runs_sources_first() -> None:
-    dataset_ids = [
-        "gold.live.extended.h1",
-        "gold.live.extended.m1",
-        "gold.live.extended.m30",
-        "gold.live.extended.m5",
-    ]
-    dependencies = {
-        "gold.live.extended.h1": "gold.live.extended.m1",
-        "gold.live.extended.m30": "gold.live.extended.m1",
-        "gold.live.extended.m5": "gold.live.extended.m1",
-    }
-
-    ordered = gold_cmd._order_dataset_ids_with_dependencies(dataset_ids, dependencies)
-    assert ordered[0] == "gold.live.extended.m1"
-    assert ordered.index("gold.live.extended.m1") < ordered.index("gold.live.extended.h1")
-    assert ordered.index("gold.live.extended.m1") < ordered.index("gold.live.extended.m30")
-    assert ordered.index("gold.live.extended.m1") < ordered.index("gold.live.extended.m5")
 
 
 def test_resolve_gold_symbols_normalizes_and_deduplicates() -> None:
@@ -133,7 +94,7 @@ def test_resolve_gold_symbols_uses_discovery_when_symbols_missing(monkeypatch: p
         symbols=None,
         silver_root="lake/silver",
         exchange="deribit",
-        dataset_id="gold.market.full.m1",
+        dataset_id="gold.history.full.m1",
     )
     assert symbols == ["BTC", "ETH"]
 
@@ -166,7 +127,7 @@ def test_run_gold_build_uses_helpers_and_emits_reports(
 ) -> None:
     captured_kwargs: dict[str, object] = {}
     monkeypatch.setattr(gold_cmd, "_resolve_gold_symbols", lambda **kwargs: ["BTC"])
-    monkeypatch.setattr(gold_cmd, "_resolve_dataset_ids", lambda dataset_id: [dataset_id or "gold.market.full.m1"])
+    monkeypatch.setattr(gold_cmd, "_resolve_dataset_ids", lambda dataset_id: [dataset_id or "gold.history.full.m1"])
     monkeypatch.setattr(gold_cmd, "_validate_version_args", lambda **kwargs: None)
 
     class _Report:
@@ -175,7 +136,7 @@ def test_run_gold_build_uses_helpers_and_emits_reports(
         parquet_path = "/tmp/data.parquet"
 
         def to_dict(self) -> dict[str, object]:
-            return {"symbol": "BTC", "dataset_id": "gold.market.full.m1", "rows_out": 1}
+            return {"symbol": "BTC", "dataset_id": "gold.history.full.m1", "rows_out": 1}
 
     def _build_gold_for_symbol(**kwargs: object) -> _Report:
         captured_kwargs.update(kwargs)
@@ -186,7 +147,7 @@ def test_run_gold_build_uses_helpers_and_emits_reports(
     args = gold_args()
     gold_cmd.run_gold_build(args=args, logger=logging.getLogger("test"))
     payload = capsys.readouterr().out
-    assert "gold.market.full.m1" in payload
+    assert "gold.history.full.m1" in payload
     assert captured_kwargs["keep_last_versions"] == 3
     assert captured_kwargs["plot"] is False
 
@@ -201,7 +162,7 @@ def test_run_gold_build_suppresses_json_output_when_requested(
     monkeypatch.setattr(gold_cmd, "_validate_version_args", lambda **_kwargs: None)
 
     class _Report:
-        dataset_id = "gold.market.full.m1"
+        dataset_id = "gold.history.full.m1"
         rows_out = 1
         parquet_path = "/tmp/data.parquet"
 
@@ -219,7 +180,7 @@ def test_run_gold_build_rejects_dataset_that_is_also_excluded() -> None:
     """A selected dataset cannot be removed from the same Gold invocation."""
 
     args = gold_args()
-    args.exclude_dataset_id = ["gold.market.full.m1"]
+    args.exclude_dataset_id = ["gold.history.full.m1"]
 
     with pytest.raises(ValueError, match="cannot also be passed"):
         gold_cmd.run_gold_build(args=args, logger=logging.getLogger("test"))
@@ -230,7 +191,7 @@ def test_run_gold_build_skips_symbol_on_value_error(
     capsys: pytest.CaptureFixture[str],
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    monkeypatch.setattr(gold_cmd, "_resolve_dataset_ids", lambda dataset_id: [dataset_id or "gold.market.full.m1"])
+    monkeypatch.setattr(gold_cmd, "_resolve_dataset_ids", lambda dataset_id: [dataset_id or "gold.history.full.m1"])
     monkeypatch.setattr(gold_cmd, "_resolve_gold_symbols", lambda **kwargs: ["BTC"])
     monkeypatch.setattr(gold_cmd, "_validate_version_args", lambda **kwargs: None)
 
@@ -245,134 +206,9 @@ def test_run_gold_build_skips_symbol_on_value_error(
     payload = capsys.readouterr().out
     assert payload.strip() == '{\n  "reports": []\n}'
     assert (
-        "Gold dataset skipped symbol=BTC dataset_id=gold.market.full.m1 reason=missing silver prerequisite"
+        "Gold dataset skipped symbol=BTC dataset_id=gold.history.full.m1 reason=missing silver prerequisite"
         in caplog.text
     )
-
-
-def test_run_gold_build_runs_history_full_minute_before_derived_timeframes(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    built: list[str] = []
-
-    monkeypatch.setattr(
-        gold_cmd,
-        "_resolve_dataset_ids",
-        lambda dataset_id: [dataset_id or "gold.history.full.m5"],
-    )
-    monkeypatch.setattr(gold_cmd, "_resolve_gold_symbols", lambda **kwargs: ["BTC"])
-    monkeypatch.setattr(gold_cmd, "_validate_version_args", lambda **kwargs: None)
-
-    class _Report:
-        rows_out = 1
-        parquet_path = "/tmp/data.parquet"
-
-        def to_dict(self) -> dict[str, object]:
-            return {"dataset_id": built[-1], "rows_out": 1}
-
-    def _build_gold_for_symbol(**kwargs: object) -> _Report:
-        built.append(str(kwargs["dataset_id"]))
-        return _Report()
-
-    def _build_gold_timeframe_fanout_for_symbol(**kwargs: object) -> list[_Report]:
-        dataset_ids = cast(list[str], kwargs["dataset_ids"])
-        built.extend(dataset_ids)
-        reports = [_Report() for _ in dataset_ids]
-        for report, derived_dataset_id in zip(reports, dataset_ids, strict=True):
-            report.dataset_id = derived_dataset_id
-        return reports
-
-    monkeypatch.setattr(gold_cmd, "build_gold_for_symbol", _build_gold_for_symbol)
-    monkeypatch.setattr(gold_cmd, "build_gold_timeframe_fanout_for_symbol", _build_gold_timeframe_fanout_for_symbol)
-
-    args = gold_args(dataset_id="gold.history.full.m5")
-    gold_cmd.run_gold_build(args=args, logger=logging.getLogger("test"))
-
-    assert built == ["gold.history.full.m1", "gold.history.full.m5"]
-
-
-def test_run_gold_build_runs_live_full_minute_before_derived_timeframes(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    built: list[str] = []
-
-    monkeypatch.setattr(
-        gold_cmd,
-        "_resolve_dataset_ids",
-        lambda dataset_id: [dataset_id or "gold.live.full.m5"],
-    )
-    monkeypatch.setattr(gold_cmd, "_resolve_gold_symbols", lambda **kwargs: ["BTC"])
-    monkeypatch.setattr(gold_cmd, "_validate_version_args", lambda **kwargs: None)
-
-    class _Report:
-        dataset_id = ""
-        rows_out = 1
-        parquet_path = "/tmp/data.parquet"
-
-        def to_dict(self) -> dict[str, object]:
-            return {"dataset_id": built[-1], "rows_out": 1}
-
-    def _build_gold_for_symbol(**kwargs: object) -> _Report:
-        built.append(str(kwargs["dataset_id"]))
-        return _Report()
-
-    def _build_gold_timeframe_fanout_for_symbol(**kwargs: object) -> list[_Report]:
-        dataset_ids = cast(list[str], kwargs["dataset_ids"])
-        built.extend(dataset_ids)
-        reports = [_Report() for _ in dataset_ids]
-        for report, derived_dataset_id in zip(reports, dataset_ids, strict=True):
-            report.dataset_id = derived_dataset_id
-        return reports
-
-    monkeypatch.setattr(gold_cmd, "build_gold_for_symbol", _build_gold_for_symbol)
-    monkeypatch.setattr(gold_cmd, "build_gold_timeframe_fanout_for_symbol", _build_gold_timeframe_fanout_for_symbol)
-
-    args = gold_args(dataset_id="gold.live.full.m5")
-    gold_cmd.run_gold_build(args=args, logger=logging.getLogger("test"))
-
-    assert built == ["gold.live.full.m1", "gold.live.full.m5"]
-
-
-def test_run_gold_build_runs_live_extended_minute_before_derived_timeframes(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    built: list[str] = []
-
-    monkeypatch.setattr(
-        gold_cmd,
-        "_resolve_dataset_ids",
-        lambda dataset_id: [dataset_id or "gold.live.extended.m5"],
-    )
-    monkeypatch.setattr(gold_cmd, "_resolve_gold_symbols", lambda **kwargs: ["BTC"])
-    monkeypatch.setattr(gold_cmd, "_validate_version_args", lambda **kwargs: None)
-
-    class _Report:
-        dataset_id = ""
-        rows_out = 1
-        parquet_path = "/tmp/data.parquet"
-
-        def to_dict(self) -> dict[str, object]:
-            return {"dataset_id": built[-1], "rows_out": 1}
-
-    def _build_gold_for_symbol(**kwargs: object) -> _Report:
-        built.append(str(kwargs["dataset_id"]))
-        return _Report()
-
-    def _build_gold_timeframe_fanout_for_symbol(**kwargs: object) -> list[_Report]:
-        dataset_ids = cast(list[str], kwargs["dataset_ids"])
-        built.extend(dataset_ids)
-        reports = [_Report() for _ in dataset_ids]
-        for report, derived_dataset_id in zip(reports, dataset_ids, strict=True):
-            report.dataset_id = derived_dataset_id
-        return reports
-
-    monkeypatch.setattr(gold_cmd, "build_gold_for_symbol", _build_gold_for_symbol)
-    monkeypatch.setattr(gold_cmd, "build_gold_timeframe_fanout_for_symbol", _build_gold_timeframe_fanout_for_symbol)
-
-    args = gold_args(dataset_id="gold.live.extended.m5")
-    gold_cmd.run_gold_build(args=args, logger=logging.getLogger("test"))
-
-    assert built == ["gold.live.extended.m1", "gold.live.extended.m5"]
 
 
 def test_run_gold_build_rejects_invalid_retention_keep_versions() -> None:

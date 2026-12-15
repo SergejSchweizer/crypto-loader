@@ -15,8 +15,8 @@ from application.services.fetch_service import (
     _filter_chunk_callback,
     _filter_rows_by_start_bound,
     _heartbeat_seconds,
-    _ranges_in_random_order,
     _run_with_optional_timeout,
+    _sorted_missing_ranges,
     _split_range_into_trade_windows,
     _split_range_into_utc_days,
     _task_timeout_seconds,
@@ -1282,9 +1282,9 @@ def test_heartbeat_seconds_parsing(monkeypatch: pytest.MonkeyPatch) -> None:
     assert _heartbeat_seconds() == 5.0
 
 
-def test_ranges_in_random_order_single_and_multi() -> None:
-    assert _ranges_in_random_order([(1, 2)]) == [(1, 2)]
-    values = _ranges_in_random_order([(1, 2), (3, 4), (5, 6)])
+def test_sorted_missing_ranges_single_and_multi() -> None:
+    assert _sorted_missing_ranges([(1, 2)]) == [(1, 2)]
+    values = _sorted_missing_ranges([(1, 2), (3, 4), (5, 6)])
     assert values == [(1, 2), (3, 4), (5, 6)]
 
 

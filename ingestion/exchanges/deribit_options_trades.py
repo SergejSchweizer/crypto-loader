@@ -25,12 +25,10 @@ logger = logging.getLogger(__name__)
 def _trades_base_url() -> str:
     """Return Deribit options_trades API base URL.
 
-    Uses the same primary env override as perp trades for identical behavior,
-    while keeping option-specific override as backward-compatible fallback.
+    Uses the options-specific route override.
     """
 
     return deribit_trade_policy.normalized_base_url(
-        "DEPTH_DERIBIT_TRADES_BASE_URL",
         "DEPTH_DERIBIT_OPTIONS_TRADES_BASE_URL",
         default=DERIBIT_OPTIONS_TRADES_BASE_URL_DEFAULT,
     )
@@ -59,7 +57,6 @@ def _utc_now_ms() -> int:
 
 def _inter_request_sleep_seconds() -> float:
     return deribit_trade_policy.non_negative_float(
-        "DEPTH_DERIBIT_TRADES_INTER_REQUEST_SLEEP_S",
         "DEPTH_DERIBIT_OPTIONS_TRADES_INTER_REQUEST_SLEEP_S",
         default=deribit_trade_policy.DEFAULT_INTER_REQUEST_SLEEP_S,
     )
@@ -67,7 +64,6 @@ def _inter_request_sleep_seconds() -> float:
 
 def _route_retry_attempts() -> int:
     return deribit_trade_policy.int_at_least(
-        "DEPTH_DERIBIT_TRADES_ROUTE_RETRY_ATTEMPTS",
         "DEPTH_DERIBIT_OPTIONS_TRADES_ROUTE_RETRY_ATTEMPTS",
         default=deribit_trade_policy.DEFAULT_ROUTE_RETRY_ATTEMPTS,
         minimum=1,
@@ -76,7 +72,6 @@ def _route_retry_attempts() -> int:
 
 def _route_retry_backoff_base_seconds() -> float:
     return deribit_trade_policy.non_negative_float(
-        "DEPTH_DERIBIT_TRADES_ROUTE_RETRY_BACKOFF_BASE_S",
         "DEPTH_DERIBIT_OPTIONS_TRADES_ROUTE_RETRY_BACKOFF_BASE_S",
         default=deribit_trade_policy.DEFAULT_ROUTE_RETRY_BACKOFF_BASE_S,
     )

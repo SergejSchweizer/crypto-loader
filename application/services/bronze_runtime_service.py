@@ -84,12 +84,6 @@ def build_bronze_execution_policy(configured_concurrency: int) -> BronzeExecutio
     )
 
 
-def task_key_tuple_to_string(parts: tuple[object, ...]) -> str:
-    """Serialize tuple task key to stable checkpoint string."""
-
-    return "|".join(str(part) for part in parts)
-
-
 def parse_start_date_to_open_ms(start_date: str | None) -> int | None:
     """Parse inclusive UTC start date ``YYYY-MM-DD`` to epoch milliseconds."""
 
@@ -347,8 +341,7 @@ def bronze_checkpoint_key_maps(plan: BronzeFetchPlanDTO) -> BronzeCheckpointKeyM
         plan: Deterministic Bronze fetch plan.
 
     Returns:
-        Dataset-family key maps that preserve registry checkpoint aliases while
-        falling back to legacy tuple serialization for compatibility.
+        Dataset-family checkpoint keys declared by the Bronze dataset registry.
     """
 
     candle_map, open_interest_map, funding_map, trade_map = dataset_task_key_maps(plan)
@@ -373,20 +366,21 @@ def checkpoint_key_for_task(
         key: Tuple task key emitted by fetch results or pending task lists.
         key_maps: Registry-aware checkpoint key maps.
 
-    Returns:
-        Registry checkpoint key when known; otherwise the legacy tuple string.
+    Raises:
+        KeyError: If the task is absent from the deterministic fetch plan.
     """
 
-    fallback = task_key_tuple_to_string(key)
     if dataset == "candle":
-        return key_maps.candle.get(cast(CandleTaskKey, key), fallback)
+        return key_maps.candle[cast(CandleTaskKey, key)]
     if dataset == "open_interest":
-        return key_maps.open_interest.get(cast(IntervalTaskKey, key), fallback)
+        return key_maps.open_interest[cast(IntervalTaskKey, key)]
     if dataset == "funding":
-        return key_maps.funding.get(cast(IntervalTaskKey, key), fallback)
+        return key_maps.funding[cast(IntervalTaskKey, key)]
     if dataset == "volatility_index_data":
-        return key_maps.volatility_index_data.get(cast(IntervalTaskKey, key), fallback)
-    return key_maps.trade.get(cast(TradeTaskKey, key), fallback)
+        return key_maps.volatility_index_data[cast(IntervalTaskKey, key)]
+    if dataset == "trade":
+        return key_maps.trade[cast(TradeTaskKey, key)]
+    raise ValueError(f"Unsupported checkpoint dataset: {dataset}")
 
 
 def apply_checkpoint_filter_with_key_maps(
@@ -453,44 +447,6 @@ def checkpoint_task_keys(
     for trade_task in trade_tasks:
         keys.add(checkpoint_key_for_task("trade", trade_task, key_maps))
     return keys
-
-
-def hydrate_checkpoint_aliases(
-    *,
-    completed: dict[str, set[str]],
-    candle_tasks: list[CandleTaskKey],
-    open_interest_tasks: list[IntervalTaskKey],
-    funding_tasks: list[IntervalTaskKey],
-    volatility_index_data_tasks: list[IntervalTaskKey],
-    trade_tasks: list[TradeTaskKey],
-    candle_key_map: dict[CandleTaskKey, str],
-    open_interest_key_map: dict[IntervalTaskKey, str],
-    funding_key_map: dict[IntervalTaskKey, str],
-    volatility_key_map: dict[IntervalTaskKey, str],
-    trade_key_map: dict[TradeTaskKey, str],
-) -> None:
-    """Augment completed checkpoint keys with registry aliases for backward compatibility."""
-
-    for candle_task in candle_tasks:
-        prior_key = task_key_tuple_to_string((candle_task[0], candle_task[1], candle_task[2], candle_task[3]))
-        if prior_key in completed["candle"]:
-            completed["candle"].add(candle_key_map.get(candle_task, prior_key))
-    for open_interest_task in open_interest_tasks:
-        prior_key = task_key_tuple_to_string((open_interest_task[0], open_interest_task[1], open_interest_task[2]))
-        if prior_key in completed["open_interest"]:
-            completed["open_interest"].add(open_interest_key_map.get(open_interest_task, prior_key))
-    for funding_task in funding_tasks:
-        prior_key = task_key_tuple_to_string((funding_task[0], funding_task[1], funding_task[2]))
-        if prior_key in completed["funding"]:
-            completed["funding"].add(funding_key_map.get(funding_task, prior_key))
-    for volatility_task in volatility_index_data_tasks:
-        prior_key = task_key_tuple_to_string((volatility_task[0], volatility_task[1], volatility_task[2]))
-        if prior_key in completed["volatility_index_data"]:
-            completed["volatility_index_data"].add(volatility_key_map.get(volatility_task, prior_key))
-    for trade_task in trade_tasks:
-        prior_key = task_key_tuple_to_string((trade_task[0], trade_task[1], trade_task[2]))
-        if prior_key in completed["trade"]:
-            completed["trade"].add(trade_key_map.get(trade_task, prior_key))
 
 
 def apply_checkpoint_filter(

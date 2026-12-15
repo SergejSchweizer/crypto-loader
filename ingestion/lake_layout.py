@@ -30,39 +30,27 @@ def partition_path(lake_root: str, dataset_type: DatasetType, key: PartitionKey)
 
 
 def partition_data_files(partition_root: Path) -> list[Path]:
-    """Return bronze partition parquet files, supporting current and previous layouts."""
+    """Return Bronze data files from the canonical year/month/day layout."""
 
-    files = {
-        *partition_root.glob("year=*/month=*/date=*/data.parquet"),
-        *partition_root.glob("month=*/date=*/data.parquet"),
-    }
-    return sorted(files)
+    return sorted(partition_root.glob("year=*/month=*/date=*/data.parquet"))
 
 
 def partition_empty_minute_files(partition_root: Path) -> list[Path]:
     """Return confirmed-empty minute sidecars under a series partition root."""
 
-    files = {
-        *partition_root.glob("year=*/month=*/date=*/empty_minutes.parquet"),
-        *partition_root.glob("month=*/date=*/empty_minutes.parquet"),
-    }
-    return sorted(files)
+    return sorted(partition_root.glob("year=*/month=*/date=*/empty_minutes.parquet"))
 
 
 def dataset_data_files(lake_root: str, dataset_type: str) -> list[Path]:
-    """Return dataset parquet files across current and previous bronze layouts."""
+    """Return dataset parquet files from the canonical Bronze layout."""
 
     root = Path(lake_root)
-    files = {
-        *root.glob(
+    return sorted(
+        root.glob(
             f"dataset_type={dataset_type}/exchange=*/instrument_type=*/"
             "symbol=*/timeframe=*/year=*/month=*/date=*/data.parquet"
-        ),
-        *root.glob(
-            f"dataset_type={dataset_type}/exchange=*/instrument_type=*/symbol=*/timeframe=*/month=*/date=*/data.parquet"
-        ),
-    }
-    return sorted(files)
+        )
+    )
 
 
 def date_from_partition_path(path: Path) -> date | None:

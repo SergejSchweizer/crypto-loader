@@ -18,7 +18,7 @@ REQUIRED_GATE_COMMANDS = (
     "ty check",
     "lint-imports --config .importlinter",
     "python scripts/validate_config_with_pydantic.py --config config.example.yaml",
-    "python scripts/validate_readme_inventory.py",
+    "python scripts/validate_gold_catalog.py",
     "python scripts/validate_conventional_commit.py",
     "pytest",
 )

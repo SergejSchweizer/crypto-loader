@@ -8,7 +8,7 @@ from application.services.fetch_history_rows import (
     fetch_bootstrap_history_rows_with_start_bound,
     fetch_bounded_daily_rows_with_start_bound,
 )
-from application.services.fetch_range_planning import day_windows_in_random_order
+from application.services.fetch_range_planning import utc_day_windows
 
 
 def fetch_bounded_daily_rows[TRow](
@@ -22,7 +22,7 @@ def fetch_bounded_daily_rows[TRow](
     """Fetch inclusive bounded history in UTC-day windows with deterministic deduplication."""
 
     return fetch_bounded_daily_rows_with_start_bound(
-        day_windows=day_windows_in_random_order(start_open_ms_bound, end_open_ms),
+        day_windows=utc_day_windows(start_open_ms_bound, end_open_ms),
         range_fetcher=range_fetcher,
         fetch_kwargs=fetch_kwargs,
         on_history_chunk=on_history_chunk,

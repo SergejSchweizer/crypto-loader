@@ -104,21 +104,12 @@ def fetch_open_interest_all_history(
             ]
         )
 
-    try:
-        rows = deribit_open_interest.fetch_open_interest_all(
-            symbol=normalized_symbol,
-            period=normalized_interval,
-            on_page=_on_page if on_history_chunk is not None else None,
-            collect=on_history_chunk is None,
-        )
-    except TypeError as exc:
-        if "collect" not in str(exc):
-            raise
-        rows = deribit_open_interest.fetch_open_interest_all(
-            symbol=normalized_symbol,
-            period=normalized_interval,
-            on_page=_on_page if on_history_chunk is not None else None,
-        )
+    rows = deribit_open_interest.fetch_open_interest_all(
+        symbol=normalized_symbol,
+        period=normalized_interval,
+        on_page=_on_page if on_history_chunk is not None else None,
+        collect=on_history_chunk is None,
+    )
     if on_history_chunk is not None:
         return []
     parsed = [

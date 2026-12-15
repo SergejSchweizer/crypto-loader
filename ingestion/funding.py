@@ -112,21 +112,12 @@ def fetch_funding_all_history(
                 ]
             )
 
-        try:
-            rows = deribit_funding.fetch_funding_all(
-                symbol=normalized_symbol,
-                period=normalized_interval,
-                on_page=_on_page if on_history_chunk is not None else None,
-                collect=on_history_chunk is None,
-            )
-        except TypeError as exc:
-            if "collect" not in str(exc):
-                raise
-            rows = deribit_funding.fetch_funding_all(
-                symbol=normalized_symbol,
-                period=normalized_interval,
-                on_page=_on_page if on_history_chunk is not None else None,
-            )
+        rows = deribit_funding.fetch_funding_all(
+            symbol=normalized_symbol,
+            period=normalized_interval,
+            on_page=_on_page if on_history_chunk is not None else None,
+            collect=on_history_chunk is None,
+        )
     except HttpClientHttpError as exc:
         # Deribit may return HTTP 400 for unsupported/per-symbol funding history windows.
         # Treat that as "no rows" so one symbol does not fail the full loader run.

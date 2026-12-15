@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from application.dto import LoaderStorageDTO, PersistOptionsDTO, PersistResultDTO
-from ingestion.funding import FundingPoint
 from ingestion.lake_bronze_writes import (
     save_funding_parquet_lake,
     save_open_interest_parquet_lake,
@@ -13,10 +12,6 @@ from ingestion.lake_bronze_writes import (
     save_trades_parquet_lake,
     save_volatility_parquet_lake,
 )
-from ingestion.open_interest import OpenInterestPoint
-from ingestion.spot_ohlcv import Market, SpotCandle
-from ingestion.trades import OptionTradeTick, TradeMarket, TradeTick
-from ingestion.volatility import VolatilityPoint
 
 
 def persist_loader_outputs_dto(
@@ -79,44 +74,3 @@ def persist_loader_outputs_dto(
                 )
 
     return result
-
-
-def persist_loader_outputs(
-    candles_for_storage: dict[Market, dict[str, dict[str, list[SpotCandle]]]],
-    open_interest_for_storage: dict[Market, dict[str, dict[str, list[OpenInterestPoint]]]],
-    save_parquet_lake: bool,
-    lake_root: str,
-    open_interest_requested: bool,
-    funding_for_storage: dict[Market, dict[str, dict[str, list[FundingPoint]]]] | None = None,
-    volatility_index_data_for_storage: dict[Market, dict[str, dict[str, list[VolatilityPoint]]]] | None = None,
-    save_spot_ohlcv_lake_fn: Callable[..., list[str]] = save_spot_ohlcv_candles_parquet_lake,
-    save_open_interest_lake_fn: Callable[..., list[str]] = save_open_interest_parquet_lake,
-    save_funding_lake_fn: Callable[..., list[str]] = save_funding_parquet_lake,
-    trades_for_storage: dict[TradeMarket, dict[str, dict[str, list[TradeTick | OptionTradeTick]]]] | None = None,
-    trades_requested: bool = False,
-    save_trades_lake_fn: Callable[..., list[str]] = save_trades_parquet_lake,
-) -> dict[str, object]:
-    """Compatibility wrapper that returns dict output for existing callers."""
-
-    dto = persist_loader_outputs_dto(
-        storage=LoaderStorageDTO(
-            candles=candles_for_storage,
-            open_interest=open_interest_for_storage,
-            funding=funding_for_storage or {},
-            volatility_index_data=volatility_index_data_for_storage or {},
-            trades=trades_for_storage or {},
-        ),
-        options=PersistOptionsDTO(
-            save_parquet_lake=save_parquet_lake,
-            lake_root=lake_root,
-            open_interest_requested=open_interest_requested,
-            funding_requested=bool(funding_for_storage),
-            volatility_index_data_requested=bool(volatility_index_data_for_storage),
-            trades_requested=trades_requested,
-        ),
-        save_spot_ohlcv_lake_fn=save_spot_ohlcv_lake_fn,
-        save_open_interest_lake_fn=save_open_interest_lake_fn,
-        save_funding_lake_fn=save_funding_lake_fn,
-        save_trades_lake_fn=save_trades_lake_fn,
-    )
-    return dto.to_output_dict()

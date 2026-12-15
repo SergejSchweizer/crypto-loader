@@ -89,36 +89,18 @@ def test_backlog_bronze_datasets_have_silver_destinations() -> None:
             assert contract.timestamp_column in contract.output_columns
 
 
-def test_gold_contracts_are_service_compatible() -> None:
-    """Gold contracts should preserve the legacy service spec surface."""
-
+def test_gold_contracts_define_only_the_history_families() -> None:
     expected_supported = {
         "gold.history.full.m1",
-        "gold.history.full.m5",
-        "gold.history.full.m30",
-        "gold.history.full.h1",
         "gold.history.extended.m1",
-        "gold.history.extended.m5",
-        "gold.history.extended.m30",
-        "gold.history.extended.h1",
-        "gold.history.extended_full.m1",
-        "gold.live.extended.h1",
-        "gold.live.extended.m1",
-        "gold.live.extended.m30",
-        "gold.live.extended.m5",
-        "gold.live.full.m1",
-        "gold.live.full.m5",
-        "gold.live.full.m30",
-        "gold.live.full.h1",
     }
     assert gold_service.SUPPORTED_GOLD_DATASET_IDS == expected_supported
+    assert set(GOLD_DATASET_CONTRACTS) == expected_supported
     for dataset_id in expected_supported:
         contract = GOLD_DATASET_CONTRACTS[dataset_id]
         assert gold_service._dataset_requirements(dataset_id) == [
-            requirement.as_tuple() for requirement in contract.requirements
+            requirement.as_pair() for requirement in contract.requirements
         ]
-        assert gold_service._dataset_includes_l2(dataset_id) is contract.include_l2
-        assert gold_service.GOLD_DATASET_SPECS[dataset_id] == contract.legacy_spec()
 
 
 def test_supported_dataset_helpers_are_contract_driven_and_stable() -> None:
@@ -130,23 +112,8 @@ def test_supported_dataset_helpers_are_contract_driven_and_stable() -> None:
         sorted({*BRONZE_TO_SILVER_DATASETS, *SILVER_LIVE_ORIGIN_BUILD_DATASETS})
     )
     assert supported_gold_dataset_ids() == (
-        "gold.history.extended.h1",
         "gold.history.extended.m1",
-        "gold.history.extended.m30",
-        "gold.history.extended.m5",
-        "gold.history.extended_full.m1",
-        "gold.history.full.h1",
         "gold.history.full.m1",
-        "gold.history.full.m30",
-        "gold.history.full.m5",
-        "gold.live.extended.h1",
-        "gold.live.extended.m1",
-        "gold.live.extended.m30",
-        "gold.live.extended.m5",
-        "gold.live.full.h1",
-        "gold.live.full.m1",
-        "gold.live.full.m30",
-        "gold.live.full.m5",
     )
 
     for outputs in (*BRONZE_TO_SILVER_DATASETS.values(), *SILVER_LIVE_ORIGIN_BUILD_DATASETS.values()):
@@ -157,7 +124,7 @@ def test_supported_dataset_helpers_are_contract_driven_and_stable() -> None:
 def test_gold_dataset_ids_follow_canonical_or_extended_grain_naming() -> None:
     """Gold dataset names should stay explicit about family and grain."""
 
-    pattern = re.compile(r"^gold\.(history|market|live|hybrid)\.[a-z0-9_]+\.(m1|m5|m30|h1)$")
+    pattern = re.compile(r"^gold\.history\.(full|extended)\.m1$")
 
     for dataset_id in GOLD_DATASET_CONTRACTS:
         assert pattern.fullmatch(dataset_id), dataset_id

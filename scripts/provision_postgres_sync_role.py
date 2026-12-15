@@ -25,7 +25,6 @@ POSTGRES_PORT = 5432
 POSTGRES_DATABASE = "crypto_loader"
 APP_ROLE = "crypto_writer"
 READER_ROLE = "crypto_reader"
-LEGACY_APP_ROLE = "crypto-loader"
 CONSUMER_SCHEMA = "crypto_loader"
 SYNC_SCHEMA = "crypto_loader_sync"
 _REQUIRED_ROLE_ATTRIBUTES = {
@@ -212,10 +211,6 @@ def _ensure_schema(cursor: ProvisioningCursor, schema_name: str, admin_role: str
     owner = _schema_owner(cursor, schema_name)
     if owner is None:
         cursor.execute(sql.SQL("CREATE SCHEMA {} AUTHORIZATION CURRENT_USER").format(sql.Identifier(schema_name)))
-    elif owner in {APP_ROLE, LEGACY_APP_ROLE}:
-        cursor.execute(
-            sql.SQL("ALTER SCHEMA {} OWNER TO {}").format(sql.Identifier(schema_name), sql.Identifier(admin_role))
-        )
     elif owner != admin_role:
         raise RuntimeError(f"existing PostgreSQL schema {schema_name!r} has incompatible ownership")
     cursor.execute(

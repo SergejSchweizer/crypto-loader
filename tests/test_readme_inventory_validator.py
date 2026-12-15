@@ -5,27 +5,27 @@ from __future__ import annotations
 from pathlib import Path
 
 from application.dataset_contracts import supported_gold_dataset_ids
-from scripts.validate_readme_inventory import readme_gold_dataset_ids, validate_readme_inventory
+from scripts.validate_gold_catalog import documented_gold_dataset_ids, validate_gold_catalog
 
 
-def _write_readme(path: Path, dataset_ids: list[str]) -> None:
-    lines = ["# Test", "", "Available Gold dataset IDs:", ""]
-    lines.extend(f"- `{dataset_id}`" for dataset_id in dataset_ids)
-    lines.extend(["", "## Next"])
+def _write_catalog(path: Path, dataset_ids: list[str]) -> None:
+    lines = ["# Catalog", "", "## Contract inventory", "", "| Dataset | Purpose |", "| --- | --- |"]
+    lines.extend(f"| `{dataset_id}` | Test |" for dataset_id in dataset_ids)
+    lines.extend(["", "## Dataset contracts and exact feature membership"])
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def test_readme_inventory_validator_accepts_contract_gold_dataset_ids(tmp_path: Path) -> None:
-    """README Gold dataset list should match the typed Gold contract registry."""
+def test_gold_catalog_validator_accepts_contract_gold_dataset_ids(tmp_path: Path) -> None:
+    """The canonical catalog should match the typed Gold contract registry."""
 
-    readme = tmp_path / "README.md"
+    catalog = tmp_path / "DATASETS.md"
     supported = supported_gold_dataset_ids()
-    _write_readme(readme, list(supported))
+    _write_catalog(catalog, list(supported))
 
-    assert readme_gold_dataset_ids(readme) == set(supported)
+    assert documented_gold_dataset_ids(catalog) == set(supported)
     assert (
-        validate_readme_inventory(
-            readme_path=readme,
+        validate_gold_catalog(
+            catalog_path=catalog,
             bronze_root=tmp_path / "bronze",
             silver_root=tmp_path / "silver",
             gold_root=tmp_path / "gold",
@@ -34,16 +34,16 @@ def test_readme_inventory_validator_accepts_contract_gold_dataset_ids(tmp_path: 
     )
 
 
-def test_readme_inventory_validator_reports_missing_and_unknown_gold_ids(tmp_path: Path) -> None:
-    """README drift should fail loudly before stale inventory docs ship."""
+def test_gold_catalog_validator_reports_missing_and_unknown_gold_ids(tmp_path: Path) -> None:
+    """Catalog drift should fail before stale inventory documentation ships."""
 
-    readme = tmp_path / "README.md"
+    catalog = tmp_path / "DATASETS.md"
     contracted = sorted(supported_gold_dataset_ids())
     missing = contracted[0]
-    _write_readme(readme, [*contracted[1:], "gold.unknown.dataset.m1"])
+    _write_catalog(catalog, [*contracted[1:], "gold.unknown.dataset.m1"])
 
-    errors = validate_readme_inventory(
-        readme_path=readme,
+    errors = validate_gold_catalog(
+        catalog_path=catalog,
         bronze_root=tmp_path / "bronze",
         silver_root=tmp_path / "silver",
         gold_root=tmp_path / "gold",

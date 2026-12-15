@@ -37,7 +37,6 @@ def _perps_trades_base_url() -> str:
 
     return deribit_trade_policy.normalized_base_url(
         "DEPTH_DERIBIT_PERP_TRADES_BASE_URL",
-        "DEPTH_DERIBIT_TRADES_BASE_URL",
         default=DERIBIT_PERP_TRADES_BASE_URL_DEFAULT,
     )
 
@@ -69,7 +68,6 @@ def _has_more(payload: dict[str, Any]) -> bool:
 def _inter_request_sleep_seconds() -> float:
     return deribit_trade_policy.non_negative_float(
         "DEPTH_DERIBIT_PERP_TRADES_INTER_REQUEST_SLEEP_S",
-        "DEPTH_DERIBIT_TRADES_INTER_REQUEST_SLEEP_S",
         default=deribit_trade_policy.DEFAULT_INTER_REQUEST_SLEEP_S,
     )
 
@@ -77,7 +75,6 @@ def _inter_request_sleep_seconds() -> float:
 def _route_retry_attempts() -> int:
     return deribit_trade_policy.int_at_least(
         "DEPTH_DERIBIT_PERP_TRADES_ROUTE_RETRY_ATTEMPTS",
-        "DEPTH_DERIBIT_TRADES_ROUTE_RETRY_ATTEMPTS",
         default=deribit_trade_policy.DEFAULT_ROUTE_RETRY_ATTEMPTS,
         minimum=1,
     )
@@ -86,7 +83,6 @@ def _route_retry_attempts() -> int:
 def _route_retry_backoff_base_seconds() -> float:
     return deribit_trade_policy.non_negative_float(
         "DEPTH_DERIBIT_PERP_TRADES_ROUTE_RETRY_BACKOFF_BASE_S",
-        "DEPTH_DERIBIT_TRADES_ROUTE_RETRY_BACKOFF_BASE_S",
         default=deribit_trade_policy.DEFAULT_ROUTE_RETRY_BACKOFF_BASE_S,
     )
 
@@ -94,7 +90,6 @@ def _route_retry_backoff_base_seconds() -> float:
 def _default_page_size() -> int:
     return deribit_trade_policy.page_size(
         "DEPTH_DERIBIT_PERP_TRADES_PAGE_SIZE",
-        "DEPTH_DERIBIT_TRADES_PAGE_SIZE",
         default=DERIBIT_PERP_TRADES_DEFAULT_PAGE_SIZE,
         maximum=DERIBIT_PERP_TRADES_MAX_PAGE_SIZE,
     )
@@ -119,10 +114,7 @@ def fetch_perps_trades_range(
     cursor = start_open_ms
     collected: list[dict[str, object]] = []
     page_size = min(count if count is not None else _default_page_size(), DERIBIT_PERP_TRADES_MAX_PAGE_SIZE)
-    max_pages = deribit_trade_policy.max_pages_per_range(
-        "DEPTH_DERIBIT_PERP_TRADES_MAX_PAGES_PER_RANGE",
-        "DEPTH_DERIBIT_TRADES_MAX_PAGES_PER_RANGE",
-    )
+    max_pages = deribit_trade_policy.max_pages_per_range("DEPTH_DERIBIT_PERP_TRADES_MAX_PAGES_PER_RANGE")
     inter_request_sleep_s = _inter_request_sleep_seconds()
     route_retry_attempts = _route_retry_attempts()
     route_retry_backoff_base_s = _route_retry_backoff_base_seconds()

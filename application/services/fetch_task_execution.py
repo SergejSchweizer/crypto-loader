@@ -17,7 +17,7 @@ from application.dto import (
     VolatilityFetchResultDTO,
     VolatilityFetchTaskDTO,
 )
-from application.services.fetch_executors import elapsed_seconds, run_with_optional_history_chunk
+from application.services.fetch_executors import elapsed_seconds, run_with_history_chunk
 from application.services.fetch_task_callbacks import bind_task_chunk_callback
 from ingestion.funding import FundingPoint
 from ingestion.open_interest import OpenInterestPoint
@@ -62,7 +62,7 @@ def fetch_candle_tasks_sequential(
         try:
             rows = cast(
                 list[SpotCandle],
-                run_with_optional_history_chunk(
+                run_with_history_chunk(
                     runner=runner,
                     fn=symbol_fetcher,
                     timeout_s=timeout_s,
@@ -144,7 +144,7 @@ def fetch_open_interest_tasks_sequential(
         try:
             rows = cast(
                 list[OpenInterestPoint],
-                run_with_optional_history_chunk(
+                run_with_history_chunk(
                     runner=runner,
                     fn=symbol_fetcher,
                     timeout_s=timeout_s,
@@ -226,7 +226,7 @@ def fetch_funding_tasks_sequential(
         try:
             rows = cast(
                 list[FundingPoint],
-                run_with_optional_history_chunk(
+                run_with_history_chunk(
                     runner=runner,
                     fn=symbol_fetcher,
                     timeout_s=timeout_s,
@@ -309,7 +309,7 @@ def fetch_volatility_tasks_sequential(
         try:
             rows = cast(
                 list[VolatilityPoint],
-                run_with_optional_history_chunk(
+                run_with_history_chunk(
                     runner=runner,
                     fn=symbol_fetcher,
                     timeout_s=timeout_s,

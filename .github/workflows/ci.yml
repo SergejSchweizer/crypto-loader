@@ -53,7 +53,7 @@ jobs:
         run: uv run python scripts/validate_config_with_pydantic.py --config config.example.yaml
 
       - name: Validate README inventory
-        run: uv run python scripts/validate_readme_inventory.py
+        run: uv run python scripts/validate_gold_catalog.py
 
       - name: Validate PR title
         env:
@@ -332,7 +332,7 @@ jobs:
         run: uv run python scripts/validate_config_with_pydantic.py --config config.example.yaml
 
       - name: Validate README inventory
-        run: uv run python scripts/validate_readme_inventory.py
+        run: uv run python scripts/validate_gold_catalog.py
 
       - name: Validate latest commit title
         run: uv run python scripts/validate_conventional_commit.py --latest

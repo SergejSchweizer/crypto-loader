@@ -107,12 +107,9 @@ def normalize_symbol(value: str) -> str:
 
 
 def _silver_dataset_roots(*, silver_root: str, exchange: str, dataset_type: str) -> list[Path]:
-    """Return canonical Silver dataset root plus supported legacy fallback roots."""
+    """Return the canonical Silver dataset path for one exchange."""
 
-    dataset_types = [dataset_type]
-    if dataset_type == "perps_ohlcv":
-        dataset_types.append("perp")
-    return [Path(silver_root) / f"dataset_type={candidate}" / f"exchange={exchange}" for candidate in dataset_types]
+    return [Path(silver_root) / f"dataset_type={dataset_type}" / f"exchange={exchange}"]
 
 
 def discover_symbols_for_dataset(
@@ -136,113 +133,6 @@ def discover_symbols_for_dataset(
                 continue
             symbols.add(normalize_symbol(parent.split("=", 1)[1]))
     return symbols
-
-
-def read_latest_l2_gold_frame(*, l2_root: str, exchange: str, symbol: str) -> tuple[Any, Path]:
-    """Read the newest compatible L2 Gold parquet frame for a symbol.
-
-    Raises:
-        ValueError: If no matching L2 parquet artifact exists.
-    """
-
-    pl = require_polars()
-    root = Path(l2_root)
-    nested = root / "dataset_id=gold.l2.micro.m1"
-    if nested.exists():
-        root = nested
-    candidates: list[Path] = []
-    for path in root.glob("exchange=*/symbol=*/version=*/build_id=*/data.parquet"):
-        exchange_segment = next((part for part in path.parts if part.startswith("exchange=")), None)
-        if exchange_segment is None:
-            continue
-        raw_exchange = exchange_segment.split("=", 1)[1]
-        if raw_exchange != exchange:
-            continue
-        symbol_segment = next((part for part in path.parts if part.startswith("symbol=")), None)
-        if symbol_segment is None:
-            continue
-        raw_symbol = symbol_segment.split("=", 1)[1]
-        if normalize_symbol(raw_symbol) != normalize_symbol(symbol):
-            continue
-        candidates.append(path)
-    if not candidates:
-        for path in root.glob("**/*_L2_*.parquet"):
-            base = path.name.split("_L2_", 1)[0]
-            if normalize_symbol(base) != normalize_symbol(symbol):
-                continue
-            candidates.append(path)
-    candidates = sorted(candidates, key=lambda p: p.stat().st_mtime)
-    if not candidates:
-        raise ValueError(f"Missing L2 parquet for symbol={symbol} under l2_root={l2_root}")
-    chosen = candidates[-1]
-    return pl.read_parquet(str(chosen)), chosen
-
-
-def prepare_l2(pl: Any, frame: Any, symbol: str) -> Any:
-    """Normalize L2 Gold columns to the Gold join contract."""
-
-    key_cols = {"ts_minute", "exchange", "symbol"}
-    if "ts_minute" not in frame.columns:
-        raise ValueError("L2 parquet missing required column 'ts_minute'")
-    if "exchange" not in frame.columns:
-        frame = frame.with_columns(pl.lit("deribit").alias("exchange"))
-    if "symbol" not in frame.columns:
-        frame = frame.with_columns(pl.lit(symbol).alias("symbol"))
-    renamed = []
-    for col in frame.columns:
-        if col in key_cols:
-            continue
-        renamed.append(pl.col(col).alias(f"l2_{col}"))
-    return (
-        frame.with_columns(
-            [
-                pl.col("ts_minute")
-                .cast(pl.Datetime(time_unit="us", time_zone="UTC"))
-                .dt.truncate("1m")
-                .alias("timestamp_m1"),
-                pl.lit(symbol).alias("symbol"),
-            ]
-        )
-        .select(["timestamp_m1", "exchange", "symbol", *renamed])
-        .sort("timestamp_m1")
-    )
-
-
-def l2_invalid_mask_expr(pl: Any, columns: set[str]) -> Any:
-    """Build the invalid-row predicate for L2 quality columns."""
-
-    cond = pl.lit(False)
-    if "l2_coverage_ratio" in columns:
-        cond = cond | (pl.col("l2_coverage_ratio") < 0.0) | (pl.col("l2_coverage_ratio") > 1.0)
-    if "l2_snapshot_count" in columns:
-        cond = cond | (pl.col("l2_snapshot_count") < 0)
-    if "l2_first_snapshot_ts" in columns and "l2_last_snapshot_ts" in columns:
-        cond = cond | (pl.col("l2_first_snapshot_ts") > pl.col("l2_last_snapshot_ts"))
-    return cond
-
-
-def validate_or_filter_l2_quality(pl: Any, frame: Any, mode: str) -> tuple[Any, dict[str, int]]:
-    """Validate L2 quality fields or drop invalid L2 rows in lenient mode.
-
-    Raises:
-        ValueError: If mode is unsupported, required quality columns are absent, or strict mode
-            finds invalid rows.
-    """
-
-    if mode not in {"strict", "lenient"}:
-        raise ValueError(f"Unsupported l2_validation_mode: {mode}")
-    l2_columns = set(frame.columns)
-    if "l2_coverage_ratio" not in l2_columns and "l2_snapshot_count" not in l2_columns:
-        raise ValueError("L2 validation failed: no supported L2 quality columns present")
-    invalid_mask = l2_invalid_mask_expr(pl, l2_columns)
-    invalid_rows = frame.filter(invalid_mask).height
-    if invalid_rows == 0:
-        return frame, {"l2_invalid_rows_found": 0, "l2_invalid_rows_dropped": 0}
-    if mode == "strict":
-        raise ValueError(f"L2 validation failed: {invalid_rows} invalid rows detected")
-    filtered = frame.filter(~invalid_mask)
-    dropped = frame.height - filtered.height
-    return filtered, {"l2_invalid_rows_found": invalid_rows, "l2_invalid_rows_dropped": dropped}
 
 
 def dataset_artifact_paths(
@@ -295,9 +185,7 @@ def read_dataset_frame(
     )
     if not candidate_files:
         raise ValueError(f"Missing silver dataset for symbol={symbol}: {dataset_type}")
-    # Sort by mtime (oldest first) so that when overlapping/duplicate periods exist across
-    # partition files (for example a legacy symbol-name variant reprocessed under a new file),
-    # the freshest write wins once deduplicated by timestamp below.
+    # Sort oldest first so the freshest write wins when a month has been republished.
     ordered_files = candidate_files
     if dataset_type in {
         "options_ticker_snapshot_1m_observed",
@@ -628,14 +516,6 @@ def prepare_iv_rv(pl: Any, frame: Any, symbol: str) -> Any:
                 "exchange",
                 "symbol",
                 pl.col("canonical_rv_source").cast(pl.Utf8),
-                # Deprecated (QC-01): mix an annualized IV percentage-point index
-                # with non-annualized, sub-30-day RV; kept for backward compatibility.
-                pl.col("iv_minus_rv_1h").cast(pl.Float64),
-                pl.col("iv_minus_rv_1d").cast(pl.Float64),
-                pl.col("iv_rv_ratio_1h").cast(pl.Float64),
-                pl.col("iv_rv_ratio_1d").cast(pl.Float64),
-                # QC-01: unit- and horizon-compatible comparison (both sides
-                # annualized volatility percentage points over a 30-day horizon).
                 pl.col("iv_rv_spread_30d_pct").cast(pl.Float64),
                 pl.col("iv_rv_ratio_30d").cast(pl.Float64),
                 pl.col("iv_rv_zscore_1d").cast(pl.Float64),
@@ -1433,11 +1313,6 @@ GOLD_FRAME_PREPARATION_SPECS: dict[str, GoldFramePreparationSpec] = {
         source_lineage="silver_historical_volatility_observed",
         optional_nullable_schema=_historical_volatility_optional_schema,
     ),
-    "gold_l2_m1": GoldFramePreparationSpec(
-        dataset_type="gold_l2_m1",
-        prepare=prepare_l2,
-        source_lineage="gold_l2_micro",
-    ),
 }
 
 
@@ -1913,130 +1788,6 @@ def _forward_log_return(current_price: float | None, future_price: float | None)
     if current_price is None or future_price is None or current_price <= 0.0 or future_price <= 0.0:
         return None
     return math.log(future_price / current_price)
-
-
-_HISTORY_FULL_RESAMPLE_TIMEFRAMES: dict[str, str] = {
-    "gold.history.full.m5": "5m",
-    "gold.history.full.m30": "30m",
-    "gold.history.full.h1": "1h",
-    "gold.history.extended.m5": "5m",
-    "gold.history.extended.m30": "30m",
-    "gold.history.extended.h1": "1h",
-}
-
-
-def history_full_resample_interval(dataset_id: str) -> str | None:
-    """Return the minute-bucket interval for a derived history-full Gold dataset."""
-
-    return _HISTORY_FULL_RESAMPLE_TIMEFRAMES.get(dataset_id)
-
-
-def resample_history_full_frame(pl: Any, frame: Any, interval: str) -> Any:
-    """Aggregate the canonical history-full minute table into a coarser Gold timeframe.
-
-    The resample keeps the same column contract as the minute dataset while applying
-    column-specific aggregation rules:
-
-    - OHLC fields use first/high/low/last semantics.
-    - additive counts and volumes are summed.
-    - stateful trailing features keep the last value in the bucket.
-    - bucket-level boolean availability flags use ``any``.
-
-    Args:
-        pl: Polars module.
-        frame: Canonical ``gold.history.full.m1`` frame.
-        interval: Coarser timeframe such as ``5m``, ``30m``, or ``1h``.
-
-    Returns:
-        A resampled Gold frame labeled on the bucket start timestamp.
-
-    Raises:
-        ValueError: If the requested interval is unsupported or the input lacks keys.
-    """
-
-    if interval not in {"1m", "5m", "30m", "1h"}:
-        raise ValueError(f"Unsupported history_full resample interval: {interval}")
-    required_keys = {"timestamp_m1", "exchange", "symbol"}
-    if not required_keys.issubset(frame.columns):
-        raise ValueError("history_full resample requires timestamp_m1, exchange, and symbol columns")
-
-    key_columns = ["timestamp_m1", "exchange", "symbol"]
-    share_columns = {
-        "perps_trades_buy_volume_share",
-        "options_trades_buy_volume_share",
-    }
-    any_columns = {
-        "funding_data_available",
-        "is_funding_observation_minute",
-        "open_interest_is_observed",
-        "open_interest_is_ffill",
-    }
-
-    if interval == "1m":
-        return frame.sort(["exchange", "symbol", "timestamp_m1"])
-
-    bucketed = frame.with_columns(
-        pl.col("timestamp_m1")
-        .cast(pl.Datetime(time_unit="us", time_zone="UTC"))
-        .dt.truncate(interval)
-        .alias("timestamp_m1")
-    ).sort(["exchange", "symbol", "timestamp_m1"])
-
-    agg_exprs: list[Any] = []
-    for column in frame.columns:
-        if column in key_columns or column in share_columns:
-            continue
-        if column.endswith(("_open_price", "_open")):
-            agg_exprs.append(pl.col(column).drop_nulls().first().alias(column))
-        elif column.endswith(("_high_price", "_high")):
-            agg_exprs.append(pl.col(column).max().alias(column))
-        elif column.endswith(("_low_price", "_low")):
-            agg_exprs.append(pl.col(column).min().alias(column))
-        elif column.endswith(("_close_price", "_close")):
-            agg_exprs.append(pl.col(column).drop_nulls().last().alias(column))
-        elif (
-            column.endswith("_volume")
-            or column.endswith("_quote_volume")
-            or column.endswith("_trade_count")
-            or column.endswith("_buy_trade_count")
-            or column.endswith("_sell_trade_count")
-        ):
-            agg_exprs.append(pl.col(column).sum().alias(column))
-        elif column in any_columns:
-            agg_exprs.append(pl.col(column).any().alias(column))
-        else:
-            # The remaining columns are stateful minute-end features. Carrying the
-            # last observation forward inside each bucket preserves the most recent
-            # market state without inventing a new within-bucket interpolation rule.
-            agg_exprs.append(pl.col(column).drop_nulls().last().alias(column))
-
-    resampled = (
-        bucketed.group_by(["exchange", "symbol", "timestamp_m1"], maintain_order=True)
-        .agg(agg_exprs)
-        .sort(["exchange", "symbol", "timestamp_m1"])
-    )
-    share_updates = []
-    if {"perps_trades_buy_volume", "perps_trades_volume", "perps_trades_buy_volume_share"}.issubset(frame.columns):
-        share_updates.append(
-            pl.when(pl.col("perps_trades_volume") > 0.0)
-            .then(pl.col("perps_trades_buy_volume") / pl.col("perps_trades_volume"))
-            .otherwise(None)
-            .alias("perps_trades_buy_volume_share")
-        )
-    if {
-        "options_trades_buy_volume",
-        "options_trades_volume",
-        "options_trades_buy_volume_share",
-    }.issubset(frame.columns):
-        share_updates.append(
-            pl.when(pl.col("options_trades_volume") > 0.0)
-            .then(pl.col("options_trades_buy_volume") / pl.col("options_trades_volume"))
-            .otherwise(None)
-            .alias("options_trades_buy_volume_share")
-        )
-    if share_updates:
-        resampled = resampled.with_columns(share_updates)
-    return resampled.select(frame.columns)
 
 
 def prepare_dataset_frame(pl: Any, dataset_type: str, frame: Any, symbol: str) -> Any:

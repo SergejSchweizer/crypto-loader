@@ -219,7 +219,7 @@ def test_fetch_symbol_trades_gap_marks_empty_trade_minutes(monkeypatch: pytest.M
     import application.services.fetch_trade_symbol as module
 
     monkeypatch.setattr(module, "missing_trade_minute_ranges", lambda **_kwargs: [(100, 200)])
-    monkeypatch.setattr(module, "ranges_in_random_order", lambda ranges: ranges)
+    monkeypatch.setattr(module, "sorted_missing_ranges", lambda ranges: ranges)
     monkeypatch.setattr(module, "trade_windows_in_random_order", lambda *_args, **_kwargs: [(100, 200)])
     writes: list[dict[str, object]] = []
     day_start_ms = int(datetime(2022, 4, 29, tzinfo=UTC).timestamp() * 1000)
@@ -246,7 +246,7 @@ def test_fetch_symbol_trades_gap_fails_when_all_trade_windows_fail(monkeypatch: 
     import application.services.fetch_trade_symbol as module
 
     monkeypatch.setattr(module, "missing_trade_minute_ranges", lambda **_kwargs: [(100, 200)])
-    monkeypatch.setattr(module, "ranges_in_random_order", lambda ranges: ranges)
+    monkeypatch.setattr(module, "sorted_missing_ranges", lambda ranges: ranges)
     monkeypatch.setattr(module, "trade_windows_in_random_order", lambda *_args, **_kwargs: [(100, 200)])
     day_start_ms = int(datetime(2022, 4, 29, tzinfo=UTC).timestamp() * 1000)
 

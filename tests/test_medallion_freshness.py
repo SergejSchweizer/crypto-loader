@@ -26,19 +26,7 @@ def test_audit_gold_history_freshness_reports_current_missing_and_blocked(tmp_pa
     parquet.with_suffix(".json").write_text(
         json.dumps({"source_dataset_id": "silver", "max_timestamp": "2026-01-01T00:00:00Z"}), encoding="utf-8"
     )
-    blocked = (
-        root
-        / "dataset_id=gold.history.full.m5"
-        / "dataset_type=gold_symbol_dataset"
-        / "feature_set_version=v1"
-        / "exchange=deribit"
-        / "symbol=BTC"
-    )
-    blocked.mkdir(parents=True)
-    (blocked / "BTC.parquet").write_bytes(b"parquet")
-
     records = audit_gold_history_freshness(gold_root=root, exchange="deribit", symbols=["BTC"])
 
     assert next(item for item in records if item["dataset_id"] == "gold.history.full.m1")["status"] == "current"
-    assert next(item for item in records if item["dataset_id"] == "gold.history.full.m5")["status"] == "blocked"
-    assert next(item for item in records if item["dataset_id"] == "gold.history.extended.h1")["status"] == "missing"
+    assert next(item for item in records if item["dataset_id"] == "gold.history.extended.m1")["status"] == "missing"

@@ -162,19 +162,6 @@ def test_current_inventory_rejects_invalid_manifest_fields(
         discover_current_gold_lineages(tmp_path)
 
 
-def test_current_inventory_accepts_legacy_source_data_hash(tmp_path: Path) -> None:
-    parquet = _write_candidate(tmp_path)
-    manifest_path = parquet.with_suffix(".json")
-    payload = json.loads(manifest_path.read_text(encoding="utf-8"))
-    payload.pop("input_fingerprint")
-    payload["source_data_hash"] = "legacy-fingerprint"
-    manifest_path.write_text(json.dumps(payload), encoding="utf-8")
-
-    snapshots = discover_current_gold_lineages(tmp_path)
-
-    assert snapshots[0].source_fingerprint == "legacy-fingerprint"
-
-
 def test_wrong_timestamp_unit_or_timezone_fails(tmp_path: Path) -> None:
     _write_candidate(tmp_path, timestamp_dtype=pl.Datetime("ms", "UTC"))
     with pytest.raises(TypeError, match=r"Datetime\(us, UTC\)"):
@@ -352,10 +339,9 @@ def test_declared_inventory_requires_matching_artifact_pair_and_manifest_lineage
 
 def test_all_declared_artifacts_are_certified_before_repository_mutation(tmp_path: Path) -> None:
     first = _write_candidate(tmp_path, dataset_id="gold.history.full.m1")
-    tampered = _write_candidate(tmp_path, dataset_id="gold.history.full.m5")
     result_path = tmp_path / "publication-result.json"
-    _write_publication_result(result_path, [first, tampered])
-    tampered.write_bytes(tampered.read_bytes() + b"tampered")
+    _write_publication_result(result_path, [first])
+    first.write_bytes(first.read_bytes() + b"tampered")
     repository_calls: list[str] = []
 
     class MutationSpy:

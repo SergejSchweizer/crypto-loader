@@ -27,8 +27,9 @@ def test_fetch_funding_all_history_returns_empty_on_http_400(monkeypatch: pytest
         symbol: str,
         period: str,
         on_page: object | None = None,
+        collect: bool = True,
     ) -> list[dict[str, object]]:
-        del symbol, period, on_page
+        del symbol, period, on_page, collect
         raise HttpClientHttpError("bad request", status_code=400, retryable=False)
 
     monkeypatch.setattr("ingestion.funding.deribit_funding.fetch_funding_all", fake_fetch_funding_all)
@@ -113,8 +114,9 @@ def test_fetch_funding_all_history_normalizes_symbol_aliases_for_deribit(
         symbol: str,
         period: str,
         on_page: object | None = None,
+        collect: bool = True,
     ) -> list[dict[str, object]]:
-        del on_page
+        del on_page, collect
         captured["symbol"] = symbol
         captured["period"] = period
         return [
@@ -210,25 +212,22 @@ def test_parse_funding_row_handles_null_prev_index_price() -> None:
     assert parsed["mark_price"] == 123.45
 
 
-def test_fetch_funding_all_history_streams_callback_and_supports_legacy_collect_signature(
+def test_fetch_funding_all_history_requires_current_collect_signature(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Streaming mode forwards parsed pages and retries legacy adapters without ``collect``."""
+    """An exchange adapter without the current collect argument fails explicitly."""
 
-    timestamp = int(datetime(2026, 4, 28, 12, 0, tzinfo=UTC).timestamp() * 1000)
+    calls = 0
 
-    def _legacy_fetcher(**kwargs: object) -> list[dict[str, object]]:
+    def _old_signature(**kwargs: object) -> list[dict[str, object]]:
+        nonlocal calls
+        calls += 1
         if "collect" in kwargs:
             raise TypeError("unexpected keyword argument 'collect'")
-        callback = kwargs["on_page"]
-        assert callable(callback)
-        callback([{"timestamp": timestamp, "interest_8h": 0.001, "index_price": 100.0}])
         return []
 
-    monkeypatch.setattr(deribit_funding, "fetch_funding_all", _legacy_fetcher)
-    chunks: list[object] = []
-    rows = fetch_funding_all_history("deribit", "BTC", "1m", "perp", on_history_chunk=chunks.append)
+    monkeypatch.setattr(deribit_funding, "fetch_funding_all", _old_signature)
 
-    assert rows == []
-    assert len(chunks) == 1
-    assert chunks[0][0].funding_rate == 0.001  # type: ignore[index,union-attr]
+    with pytest.raises(TypeError, match="collect"):
+        fetch_funding_all_history("deribit", "BTC", "1m", "perp", on_history_chunk=lambda _rows: None)
+    assert calls == 1

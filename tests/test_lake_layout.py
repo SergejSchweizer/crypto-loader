@@ -25,7 +25,7 @@ def test_partition_path_uses_year_month_date_layout() -> None:
     )
 
 
-def test_partition_data_files_supports_current_and_previous_layouts(tmp_path: Path) -> None:
+def test_partition_data_files_reads_only_canonical_layout(tmp_path: Path) -> None:
     root = tmp_path / "dataset_type=spot_ohlcv" / "exchange=deribit"
     current = root / "year=2026" / "month=2026-04" / "date=2026-04-27" / "data.parquet"
     previous = root / "month=2026-04" / "date=2026-04-28" / "data.parquet"
@@ -33,10 +33,10 @@ def test_partition_data_files_supports_current_and_previous_layouts(tmp_path: Pa
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"")
 
-    assert partition_data_files(root) == [previous, current]
+    assert partition_data_files(root) == [current]
 
 
-def test_dataset_data_files_supports_current_and_previous_layouts(tmp_path: Path) -> None:
+def test_dataset_data_files_reads_only_canonical_layout(tmp_path: Path) -> None:
     current = (
         tmp_path
         / "dataset_type=spot_ohlcv"
@@ -65,7 +65,7 @@ def test_dataset_data_files_supports_current_and_previous_layouts(tmp_path: Path
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"")
 
-    assert dataset_data_files(str(tmp_path), "spot_ohlcv") == [previous, current]
+    assert dataset_data_files(str(tmp_path), "spot_ohlcv") == [current]
 
 
 def test_date_and_partition_key_parsing() -> None:

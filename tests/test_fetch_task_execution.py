@@ -15,8 +15,7 @@ from application.services.fetch_task_execution import (
 from ingestion.spot_ohlcv import SpotCandle
 
 
-def test_fetch_candle_tasks_sequential_retries_without_history_chunk_when_unsupported() -> None:
-    """Task execution should preserve legacy fetchers without chunk callback support."""
+def test_fetch_candle_tasks_sequential_reports_missing_history_chunk_contract() -> None:
 
     task = CandleFetchTaskDTO(exchange="deribit", market="spot_ohlcv", symbol="BTC", timeframe="1m")
     calls: list[dict[str, object]] = []
@@ -37,11 +36,10 @@ def test_fetch_candle_tasks_sequential_retries_without_history_chunk_when_unsupp
         runner=_inline_runner,
     )
 
-    assert result.errors == {}
-    assert result.rows == {("deribit", "spot_ohlcv", "BTC", "1m"): []}
-    assert len(calls) == 2
+    assert result.errors == {("deribit", "spot_ohlcv", "BTC", "1m"): "unexpected keyword argument 'on_history_chunk'"}
+    assert result.rows == {}
+    assert len(calls) == 1
     assert "on_history_chunk" in calls[0]
-    assert "on_history_chunk" not in calls[1]
 
 
 def _inline_runner(

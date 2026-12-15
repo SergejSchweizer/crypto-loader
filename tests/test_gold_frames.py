@@ -286,153 +286,6 @@ def test_prepare_feature_l2_frames_preserves_derived_market_metrics() -> None:
     ]
 
 
-def test_resample_history_full_frame_aggregates_buckets() -> None:
-    timestamps = [datetime(2026, 1, 1, 0, minute, tzinfo=UTC) for minute in range(6)]
-    frame = pl.DataFrame(
-        {
-            "timestamp_m1": timestamps,
-            "exchange": ["deribit"] * 6,
-            "symbol": ["BTC"] * 6,
-            "spot_ohlcv_open_price": [100.0 + minute for minute in range(6)],
-            "spot_ohlcv_high_price": [101.0 + minute for minute in range(6)],
-            "spot_ohlcv_low_price": [99.0 + minute for minute in range(6)],
-            "spot_ohlcv_close_price": [100.5 + minute for minute in range(6)],
-            "spot_ohlcv_volume": [10.0 + minute for minute in range(6)],
-            "perps_trades_open_price": [200.0 + minute for minute in range(6)],
-            "perps_trades_high_price": [201.0 + minute for minute in range(6)],
-            "perps_trades_low_price": [199.0 + minute for minute in range(6)],
-            "perps_trades_close_price": [200.5 + minute for minute in range(6)],
-            "perps_trades_volume": [20.0 + minute for minute in range(6)],
-            "perps_trades_buy_volume": [0.6 * (20.0 + minute) for minute in range(6)],
-            "perps_trades_buy_volume_share": [0.6] * 6,
-            "funding_rate_last_known": [0.001] * 6,
-            "funding_data_available": [True] * 6,
-            "is_funding_observation_minute": [minute == 0 for minute in range(6)],
-            "open_interest_open_interest": [1000.0 + minute for minute in range(6)],
-            "open_interest_is_observed": [True] * 6,
-            "open_interest_is_ffill": [False] * 6,
-        }
-    )
-
-    resampled = gold_frames.resample_history_full_frame(pl, frame, "5m")
-
-    assert resampled.height == 2
-    assert resampled["timestamp_m1"].to_list() == [
-        datetime(2026, 1, 1, 0, 0, tzinfo=UTC),
-        datetime(2026, 1, 1, 0, 5, tzinfo=UTC),
-    ]
-    assert resampled["spot_ohlcv_open_price"].to_list() == [100.0, 105.0]
-    assert resampled["spot_ohlcv_high_price"].to_list() == [105.0, 106.0]
-    assert resampled["spot_ohlcv_low_price"].to_list() == [99.0, 104.0]
-    assert resampled["spot_ohlcv_close_price"].to_list() == [104.5, 105.5]
-    assert resampled["spot_ohlcv_volume"].to_list() == [60.0, 15.0]
-    assert resampled["perps_trades_buy_volume_share"].to_list() == [pytest.approx(0.6), pytest.approx(0.6)]
-    assert resampled["funding_data_available"].to_list() == [True, True]
-    assert resampled["open_interest_open_interest"].to_list() == [1004.0, 1005.0]
-
-
-@pytest.mark.parametrize(
-    ("interval", "expected_rows"),
-    [
-        ("5m", 12),
-        ("30m", 2),
-        ("1h", 1),
-    ],
-)
-def test_resample_history_full_frame_supports_coarser_buckets(interval: str, expected_rows: int) -> None:
-    timestamps = [datetime(2026, 1, 1, 0, minute, tzinfo=UTC) for minute in range(60)]
-    frame = pl.DataFrame(
-        {
-            "timestamp_m1": timestamps,
-            "exchange": ["deribit"] * 60,
-            "symbol": ["BTC"] * 60,
-            "spot_ohlcv_open_price": [100.0 + minute for minute in range(60)],
-            "spot_ohlcv_high_price": [101.0 + minute for minute in range(60)],
-            "spot_ohlcv_low_price": [99.0 + minute for minute in range(60)],
-            "spot_ohlcv_close_price": [100.5 + minute for minute in range(60)],
-            "spot_ohlcv_volume": [10.0 + minute for minute in range(60)],
-        }
-    )
-
-    resampled = gold_frames.resample_history_full_frame(pl, frame, interval)
-
-    assert resampled.height == expected_rows
-
-
-@pytest.mark.parametrize(
-    ("dataset_id", "expected_interval"),
-    [
-        ("gold.history.full.m5", "5m"),
-        ("gold.history.full.m30", "30m"),
-        ("gold.history.full.h1", "1h"),
-        ("gold.history.extended.m5", "5m"),
-        ("gold.history.extended.m30", "30m"),
-        ("gold.history.extended.h1", "1h"),
-    ],
-)
-def test_history_full_resample_interval_supports_extended_aliases(
-    dataset_id: str,
-    expected_interval: str,
-) -> None:
-    """History-full resample helper should map both canonical and extended aliases."""
-
-    assert gold_frames.history_full_resample_interval(dataset_id) == expected_interval
-
-
-def test_read_latest_l2_gold_frame_supports_nested_and_flat_layouts(tmp_path: Path) -> None:
-    nested = (
-        tmp_path
-        / "dataset_id=gold.l2.micro.m1"
-        / "exchange=deribit"
-        / "symbol=BTC"
-        / "version=v1.0.0"
-        / "build_id=test"
-        / "data.parquet"
-    )
-    nested.parent.mkdir(parents=True)
-    pl.DataFrame({"value": [1]}).write_parquet(nested)
-
-    frame, path = gold_frames.read_latest_l2_gold_frame(
-        l2_root=str(tmp_path),
-        exchange="deribit",
-        symbol="BTC-PERPETUAL",
-    )
-
-    assert path == nested
-    assert frame.get_column("value").to_list() == [1]
-
-    flat_root = tmp_path / "flat"
-    flat_root.mkdir()
-    flat = flat_root / "BTC_L2_abc_def.parquet"
-    pl.DataFrame({"value": [3]}).write_parquet(flat)
-
-    flat_frame, flat_path = gold_frames.read_latest_l2_gold_frame(
-        l2_root=str(flat_root),
-        exchange="deribit",
-        symbol="BTC",
-    )
-
-    assert flat_path == flat
-    assert flat_frame.get_column("value").to_list() == [3]
-
-
-def test_validate_or_filter_l2_quality_strict_and_lenient_modes() -> None:
-    frame = pl.DataFrame(
-        {
-            "l2_coverage_ratio": [0.5, 1.2],
-            "l2_snapshot_count": [1, 1],
-        }
-    )
-
-    with pytest.raises(ValueError, match="invalid rows"):
-        gold_frames.validate_or_filter_l2_quality(pl, frame, "strict")
-
-    filtered, audit = gold_frames.validate_or_filter_l2_quality(pl, frame, "lenient")
-
-    assert filtered.height == 1
-    assert audit == {"l2_invalid_rows_found": 1, "l2_invalid_rows_dropped": 1}
-
-
 def test_prepare_dataset_frame_and_minute_grid() -> None:
     timestamps = [
         datetime(2024, 1, 1, 0, 0, tzinfo=UTC),
@@ -501,14 +354,6 @@ def test_gold_frame_validation_and_empty_input_paths(tmp_path: Path) -> None:
         gold_frames.read_dataset_frame(
             silver_root=str(tmp_path), exchange="deribit", symbol="BTC", dataset_type="spot_ohlcv", timeframe="1m"
         )
-    with pytest.raises(ValueError, match="Missing L2 parquet"):
-        gold_frames.read_latest_l2_gold_frame(l2_root=str(tmp_path), exchange="deribit", symbol="BTC")
-    with pytest.raises(ValueError, match="missing required"):
-        gold_frames.prepare_l2(pl, pl.DataFrame({"value": [1]}), "BTC")
-    with pytest.raises(ValueError, match="Unsupported l2_validation_mode"):
-        gold_frames.validate_or_filter_l2_quality(pl, pl.DataFrame({"l2_snapshot_count": [1]}), "bad")
-    with pytest.raises(ValueError, match="no supported"):
-        gold_frames.validate_or_filter_l2_quality(pl, pl.DataFrame({"value": [1]}), "strict")
     with pytest.raises(ValueError, match="Unsupported optional"):
         gold_frames.optional_feature_schema(pl, "unknown")
     with pytest.raises(ValueError, match="Unsupported dataset_type"):
@@ -517,8 +362,8 @@ def test_gold_frame_validation_and_empty_input_paths(tmp_path: Path) -> None:
         gold_frames.build_minute_grid(pl, [pl.DataFrame()], "deribit", "BTC")
 
 
-def test_gold_frame_optional_columns_and_resample_edge_paths() -> None:
-    """Optional feature defaults and one-minute resampling preserve the explicit contract."""
+def test_gold_frame_optional_columns_keep_the_minute_grid_contract() -> None:
+    """Optional feature defaults preserve the explicit minute-grain contract."""
 
     timestamp = datetime(2026, 5, 1, 0, 0, tzinfo=UTC)
     index = gold_frames.prepare_index_price(
@@ -534,11 +379,7 @@ def test_gold_frame_optional_columns_and_resample_edge_paths() -> None:
         "index_price_is_observed",
         "minutes_since_index_price_observation",
     ]
-    with pytest.raises(ValueError, match="Unsupported history_full"):
-        gold_frames.resample_history_full_frame(pl, index, "2m")
-    with pytest.raises(ValueError, match="requires timestamp"):
-        gold_frames.resample_history_full_frame(pl, pl.DataFrame({"value": [1]}), "5m")
-    assert gold_frames.resample_history_full_frame(pl, index, "1m").height == 1
+    assert index.height == 1
 
 
 def test_add_live_extended_feature_families_defaults_missing_optional_inputs() -> None:

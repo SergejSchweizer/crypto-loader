@@ -10,7 +10,7 @@ from application.services.fetch_range_planning import (
     day_start_ms,
     missing_trade_day_ranges,
     missing_trade_minute_ranges,
-    ranges_in_random_order,
+    sorted_missing_ranges,
     split_range_into_utc_days,
 )
 
@@ -32,10 +32,10 @@ def test_split_range_into_utc_days_splits_cross_day_windows() -> None:
     ]
 
 
-def test_ranges_in_random_order_is_chronological() -> None:
+def test_sorted_missing_ranges_is_chronological() -> None:
     """Keep missing ranges deterministic for restart-safe fetches."""
 
-    assert ranges_in_random_order([(3, 4), (1, 2), (5, 6)]) == [(1, 2), (3, 4), (5, 6)]
+    assert sorted_missing_ranges([(3, 4), (1, 2), (5, 6)]) == [(1, 2), (3, 4), (5, 6)]
 
 
 def test_day_start_and_end_ms_are_utc_bounds() -> None:

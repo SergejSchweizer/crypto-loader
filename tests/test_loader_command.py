@@ -593,7 +593,9 @@ def test_dataset_task_key_maps_use_registry_checkpoint_keys() -> None:
         options_trade_symbols=["BTC"],
     )
     plan = loader_cmd._build_bronze_fetch_plan(args=args, logger=logging.getLogger("test"))
-    candle_map, open_interest_map, funding_map, trade_map = loader_cmd._dataset_task_key_maps(plan)
+    from application.services.bronze_runtime_service import dataset_task_key_maps
+
+    candle_map, open_interest_map, funding_map, trade_map = dataset_task_key_maps(plan)
 
     assert candle_map[("deribit", "spot_ohlcv", "BTC", "1m")] == "deribit|spot_ohlcv|spot_ohlcv|BTC|1m|spot_ohlcv"
     assert open_interest_map[("deribit", "BTC", "1m")] == "deribit|open_interest|perp|BTC|1m|perp"
@@ -647,7 +649,7 @@ def test_run_bronze_build_resumes_from_checkpoint_and_clears_on_success(
         checkpoint_path,
         fingerprint=fingerprint,
         completed={
-            "candle": {"deribit|spot_ohlcv|BTC|1m"},
+            "candle": {"deribit|spot_ohlcv|spot_ohlcv|BTC|1m|spot_ohlcv"},
             "open_interest": set(),
             "funding": set(),
             "volatility_index_data": set(),

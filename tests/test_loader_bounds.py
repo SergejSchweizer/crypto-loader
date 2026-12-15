@@ -6,7 +6,10 @@ import argparse
 import logging
 from datetime import UTC, datetime
 
-from api.commands.loader_bounds import configure_bronze_start_bounds, symbol_start_open_ms_bound
+from application.services.bronze_runtime_service import (
+    build_bronze_runtime_bounds_context,
+    symbol_start_open_ms_bound,
+)
 
 
 def test_symbol_start_open_ms_bound_precedence() -> None:
@@ -27,7 +30,15 @@ def test_configure_bronze_start_bounds_returns_expected_maps() -> None:
         exchange_symbol_start_dates=["deribit:SOL=2024-02-27"],
     )
     logger = logging.getLogger("test_loader_bounds")
-    global_start_ms, symbol_map, exchange_symbol_map = configure_bronze_start_bounds(args=args, logger=logger)
-    assert global_start_ms == int(datetime(2023, 4, 24, 0, 0, tzinfo=UTC).timestamp() * 1000)
-    assert symbol_map["BTC"] == int(datetime(2023, 4, 24, 0, 0, tzinfo=UTC).timestamp() * 1000)
-    assert exchange_symbol_map["deribit:SOL"] == int(datetime(2024, 2, 27, 0, 0, tzinfo=UTC).timestamp() * 1000)
+    context = build_bronze_runtime_bounds_context(
+        tail_delta_only=False,
+        start_date=args.start_date,
+        symbol_start_dates=args.symbol_start_dates,
+        exchange_symbol_start_dates=args.exchange_symbol_start_dates,
+        logger=logger,
+    )
+    assert context.global_start_open_ms == int(datetime(2023, 4, 24, 0, 0, tzinfo=UTC).timestamp() * 1000)
+    assert context.symbol_start_open_ms["BTC"] == int(datetime(2023, 4, 24, 0, 0, tzinfo=UTC).timestamp() * 1000)
+    assert context.exchange_symbol_start_open_ms["deribit:SOL"] == int(
+        datetime(2024, 2, 27, 0, 0, tzinfo=UTC).timestamp() * 1000
+    )

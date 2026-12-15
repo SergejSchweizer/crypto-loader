@@ -9,7 +9,6 @@ from dataclasses import dataclass
 from application.services.silver_incremental_planner import plan_incremental_months
 
 _MONTH_SEGMENT = re.compile(r"month=(\d{4}-\d{2})(?:/|$)")
-_MONTH_FILENAME = re.compile(r"_(\d{4})[_-](\d{2})\.parquet$")
 
 
 @dataclass(frozen=True)
@@ -32,7 +31,7 @@ def plan_gold_m1_incremental_months(
     A Silver partition is changed when it is added, removed, or its exact parquet or
     source-manifest identity differs from the prior Gold manifest.  Months without a
     partition segment are intentionally excluded: they cannot be selectively rebuilt
-    and remain part of the backward-compatible full-artifact path.
+    and are intentionally excluded from selective rebuild planning.
 
     Args:
         current_artifacts: Current root-relative artifact identities.
@@ -67,12 +66,7 @@ def plan_gold_m1_incremental_months(
 
 
 def _artifact_month(artifact_key: str) -> str | None:
-    """Extract a canonical month key from partitioned or legacy Silver artifact paths."""
+    """Extract the canonical month from a partitioned Silver artifact path."""
 
     match = _MONTH_SEGMENT.search(artifact_key)
-    if match is not None:
-        return match.group(1)
-    legacy_match = _MONTH_FILENAME.search(artifact_key)
-    if legacy_match is None:
-        return None
-    return f"{legacy_match.group(1)}-{legacy_match.group(2)}"
+    return match.group(1) if match is not None else None

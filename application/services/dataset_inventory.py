@@ -112,12 +112,6 @@ def build_dataset_inventory(
         physical_dataset = dataset
         files = physical_silver.get(dataset, [])
         state = "materialized" if files else "not_materialized"
-        if dataset == "perps_ohlcv" and not files and "perp" in physical_silver:
-            # Older Silver builds wrote perpetual OHLCV under dataset_type=perp.
-            # Keep that compatibility visible until PR-20 materializes the canonical name.
-            physical_dataset = "perp"
-            files = physical_silver["perp"]
-            state = "legacy_artifact"
         rows.append(
             _inventory_row(
                 layer="silver",
@@ -439,8 +433,6 @@ def _partition_value(path: Path, key: str) -> str | None:
 
 
 def _origin_for_dataset(dataset: str) -> str:
-    if dataset.startswith("gold.live."):
-        return "crypto-live-loader"
     if "snapshot" in dataset or dataset in {"recent_trade_snapshot_1m"}:
         return "crypto-live-loader"
     return "crypto-loader"

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 
 
@@ -26,10 +25,8 @@ def time_span_coverage(
     return min_ts, max_ts, expected_minutes, missing_minutes, observed_coverage_ratio
 
 
-def source_dataset_summary(
-    pl: Any, raw_by_dataset: dict[str, Any], l2_source_path: Path | None
-) -> dict[str, dict[str, object]]:
-    """Build manifest summary of raw Silver and optional L2 source inputs."""
+def source_dataset_summary(pl: Any, raw_by_dataset: dict[str, Any]) -> dict[str, dict[str, object]]:
+    """Build manifest summary of raw Silver source inputs."""
 
     summary: dict[str, dict[str, object]] = {}
     for dataset_type, raw in raw_by_dataset.items():
@@ -42,8 +39,6 @@ def source_dataset_summary(
             "rows": raw.height,
             "source_symbols": source_symbols,
         }
-        if dataset_type == "gold_l2_m1" and l2_source_path is not None:
-            summary[source_key]["source_artifact"] = l2_source_path.name
     return summary
 
 

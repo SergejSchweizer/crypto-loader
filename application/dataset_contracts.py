@@ -79,9 +79,7 @@ class GoldSourceRequirement:
     dataset_type: str
     timeframe: str
 
-    def as_tuple(self) -> tuple[str, str]:
-        """Return the legacy `(dataset_type, timeframe)` shape used by existing callers."""
-
+    def as_pair(self) -> tuple[str, str]:
         return (self.dataset_type, self.timeframe)
 
 
@@ -91,20 +89,10 @@ class GoldDatasetContract:
 
     dataset_id: str
     requirements: tuple[GoldSourceRequirement, ...]
-    include_l2: bool
     optional_requirements: tuple[GoldSourceRequirement, ...] = ()
     timestamp_column: str = "timestamp_m1"
     timestamp_semantics: TimestampSemantics = "minute_grid"
     missing_data_policy: MissingDataPolicy = "asof_join"
-
-    def legacy_spec(self) -> dict[str, object]:
-        """Return the previous dict shape to keep public service constants compatible."""
-
-        return {
-            "requirements": [requirement.as_tuple() for requirement in self.requirements],
-            "optional_requirements": [requirement.as_tuple() for requirement in self.optional_requirements],
-            "include_l2": self.include_l2,
-        }
 
 
 SILVER_OHLCV_COLUMNS = [
@@ -518,14 +506,6 @@ SILVER_IV_RV_FEATURE_COLUMNS = [
     "exchange",
     "symbol",
     "canonical_rv_source",
-    # Deprecated (QC-01): these mix an annualized IV percentage-point index with a
-    # non-annualized, sub-30-day-horizon RV estimate. Units and horizons are
-    # incompatible; kept unchanged for backward compatibility with existing
-    # persisted artifacts. Prefer `iv_rv_spread_30d_pct` / `iv_rv_ratio_30d`.
-    "iv_minus_rv_1h",
-    "iv_minus_rv_1d",
-    "iv_rv_ratio_1h",
-    "iv_rv_ratio_1d",
     # QC-01: unit- and horizon-compatible comparison, both sides annualized
     # volatility percentage points over a 30-day horizon.
     "iv_rv_spread_30d_pct",
@@ -717,9 +697,9 @@ def _iv_rv_feature_semantics() -> dict[str, QuantitativeFeatureSemantics]:
             horizon="1d",
             annualized=False,
             annualization_basis_days=None,
-            estimator="rolling_zscore_of_legacy_iv_minus_rv_1d",
+            estimator="rolling_zscore_of_matched_iv_minus_rv_30d_spread",
             required_lookback_days=30,
-            source_selection_policy="legacy_iv_rv_1d",
+            source_selection_policy="matched_iv_rv_30d_spread",
             null_policy="null_until_two_observations_or_zero_std",
         ),
         "iv_rv_percentile_30d": QuantitativeFeatureSemantics(
@@ -727,9 +707,9 @@ def _iv_rv_feature_semantics() -> dict[str, QuantitativeFeatureSemantics]:
             horizon="30d",
             annualized=False,
             annualization_basis_days=None,
-            estimator="closed_trailing_percentile_of_legacy_iv_minus_rv_1d",
+            estimator="closed_trailing_percentile_of_matched_iv_minus_rv_30d_spread",
             required_lookback_days=30,
-            source_selection_policy="legacy_iv_rv_1d",
+            source_selection_policy="matched_iv_rv_30d_spread",
             null_policy="null_without_numeric_observation",
         ),
     }
@@ -1070,41 +1050,6 @@ def supported_silver_build_ids() -> tuple[str, ...]:
     return tuple(sorted({*BRONZE_TO_SILVER_DATASETS, *SILVER_LIVE_ORIGIN_BUILD_DATASETS}))
 
 
-FULL_MARKET_GOLD_REQUIREMENTS = (
-    GoldSourceRequirement("spot_ohlcv", "1m"),
-    GoldSourceRequirement("perps_ohlcv", "1m"),
-    GoldSourceRequirement("open_interest_1m_feature", "1m"),
-    GoldSourceRequirement("funding_1m_feature", "1m"),
-    GoldSourceRequirement("perps_trades_1m_feature", "1m"),
-    GoldSourceRequirement("options_trades_1m_feature", "1m"),
-    GoldSourceRequirement("volatility_index_data_observed", "1m"),
-)
-
-REGIME_FEATURE_GOLD_REQUIREMENTS = (
-    GoldSourceRequirement("spot_ohlcv", "1m"),
-    GoldSourceRequirement("perps_ohlcv", "1m"),
-    GoldSourceRequirement("funding_1m_feature", "1m"),
-    GoldSourceRequirement("open_interest_1m_feature", "1m"),
-    GoldSourceRequirement("realized_volatility_1m_feature", "1m"),
-    GoldSourceRequirement("iv_rv_1m_feature", "1m"),
-)
-
-REGIME_FEATURE_GOLD_OPTIONAL_REQUIREMENTS = (
-    GoldSourceRequirement("perps_l2_1m_feature", "1m"),
-    GoldSourceRequirement("options_l2_1m_feature", "1m"),
-    GoldSourceRequirement("options_surface_1m_feature", "1m"),
-    GoldSourceRequirement("index_price_1m_feature", "1m"),
-    GoldSourceRequirement("futures_summary_1m_feature", "1m"),
-    GoldSourceRequirement("historical_volatility_observed", "1m"),
-)
-
-PREDICTION_TARGET_GOLD_REQUIREMENTS = (
-    GoldSourceRequirement("perps_ohlcv", "1m"),
-    GoldSourceRequirement("funding_1m_feature", "1m"),
-    GoldSourceRequirement("realized_volatility_1m_feature", "1m"),
-    GoldSourceRequirement("iv_rv_1m_feature", "1m"),
-)
-
 HISTORY_FULL_GOLD_REQUIREMENTS = (
     GoldSourceRequirement("spot_ohlcv", "1m"),
     GoldSourceRequirement("perps_ohlcv", "1m"),
@@ -1118,200 +1063,14 @@ EXTENDED_HISTORY_FULL_GOLD_REQUIREMENTS = HISTORY_FULL_GOLD_REQUIREMENTS + (
     GoldSourceRequirement("historical_prediction_1m_feature", "1m"),
 )
 
-LIVE_VOLATILITY_GOLD_REQUIREMENTS = (GoldSourceRequirement("volatility_index_1m_feature", "1m"),)
-
-LIVE_MICROSTRUCTURE_GOLD_REQUIREMENTS = (
-    GoldSourceRequirement("perps_l2_1m_feature", "1m"),
-    GoldSourceRequirement("options_l2_1m_feature", "1m"),
-)
-
-LIVE_FULL_GOLD_REQUIREMENTS = (
-    GoldSourceRequirement("volatility_index_snapshot_1m_observed", "1m"),
-    GoldSourceRequirement("index_price_snapshot_1m_observed", "1m"),
-    GoldSourceRequirement("futures_summary_snapshot_1m_observed", "1m"),
-    GoldSourceRequirement("options_ticker_snapshot_1m_observed", "1m"),
-    GoldSourceRequirement("options_instrument_ticker_snapshot_1m_observed", "1m"),
-    GoldSourceRequirement("perps_l2_snapshot_1m_observed", "1m"),
-    GoldSourceRequirement("options_l2_snapshot_1m_observed", "1m"),
-    GoldSourceRequirement("recent_trade_snapshot_1m_observed", "tick"),
-    GoldSourceRequirement("instrument_metadata_snapshot_daily_observed", "1d"),
-    GoldSourceRequirement("futures_instrument_metadata_snapshot_daily_observed", "1d"),
-)
-LIVE_EXTENDED_GOLD_REQUIREMENTS = LIVE_FULL_GOLD_REQUIREMENTS
-
 GOLD_DATASET_CONTRACTS: dict[str, GoldDatasetContract] = {
-    "gold.market.perps_trades.m1": GoldDatasetContract(
-        dataset_id="gold.market.perps_trades.m1",
-        requirements=(GoldSourceRequirement("perps_trades_1m_feature", "1m"),),
-        include_l2=False,
-    ),
-    "gold.market.options_trades.m1": GoldDatasetContract(
-        dataset_id="gold.market.options_trades.m1",
-        requirements=(GoldSourceRequirement("options_trades_1m_feature", "1m"),),
-        include_l2=False,
-    ),
-    "gold.market.core.m1": GoldDatasetContract(
-        dataset_id="gold.market.core.m1",
-        requirements=(GoldSourceRequirement("spot_ohlcv", "1m"), GoldSourceRequirement("perps_ohlcv", "1m")),
-        include_l2=False,
-    ),
-    "gold.market.core_funding.m1": GoldDatasetContract(
-        dataset_id="gold.market.core_funding.m1",
-        requirements=(
-            GoldSourceRequirement("spot_ohlcv", "1m"),
-            GoldSourceRequirement("perps_ohlcv", "1m"),
-            GoldSourceRequirement("funding_1m_feature", "1m"),
-        ),
-        include_l2=False,
-    ),
-    "gold.market.iv_rv.m1": GoldDatasetContract(
-        dataset_id="gold.market.iv_rv.m1",
-        requirements=(
-            GoldSourceRequirement("spot_ohlcv", "1m"),
-            GoldSourceRequirement("perps_ohlcv", "1m"),
-            GoldSourceRequirement("funding_1m_feature", "1m"),
-            GoldSourceRequirement("open_interest_1m_feature", "1m"),
-            GoldSourceRequirement("realized_volatility_1m_feature", "1m"),
-            GoldSourceRequirement("iv_rv_1m_feature", "1m"),
-        ),
-        optional_requirements=(GoldSourceRequirement("historical_volatility_observed", "1m"),),
-        include_l2=False,
-    ),
-    "gold.market.index_price.m1": GoldDatasetContract(
-        dataset_id="gold.market.index_price.m1",
-        requirements=(GoldSourceRequirement("index_price_1m_feature", "1m"),),
-        include_l2=False,
-    ),
-    "gold.market.futures_summary.m1": GoldDatasetContract(
-        dataset_id="gold.market.futures_summary.m1",
-        requirements=(GoldSourceRequirement("futures_summary_1m_feature", "1m"),),
-        include_l2=False,
-    ),
-    "gold.market.regime_features.m1": GoldDatasetContract(
-        dataset_id="gold.market.regime_features.m1",
-        requirements=REGIME_FEATURE_GOLD_REQUIREMENTS,
-        optional_requirements=REGIME_FEATURE_GOLD_OPTIONAL_REQUIREMENTS,
-        include_l2=False,
-    ),
-    "gold.market.prediction_targets.m1": GoldDatasetContract(
-        dataset_id="gold.market.prediction_targets.m1",
-        requirements=PREDICTION_TARGET_GOLD_REQUIREMENTS,
-        include_l2=False,
-    ),
     "gold.history.full.m1": GoldDatasetContract(
         dataset_id="gold.history.full.m1",
         requirements=HISTORY_FULL_GOLD_REQUIREMENTS,
-        include_l2=False,
-    ),
-    "gold.history.full.m5": GoldDatasetContract(
-        dataset_id="gold.history.full.m5",
-        requirements=(),
-        include_l2=False,
-    ),
-    "gold.history.full.m30": GoldDatasetContract(
-        dataset_id="gold.history.full.m30",
-        requirements=(),
-        include_l2=False,
-    ),
-    "gold.history.full.h1": GoldDatasetContract(
-        dataset_id="gold.history.full.h1",
-        requirements=(),
-        include_l2=False,
     ),
     "gold.history.extended.m1": GoldDatasetContract(
         dataset_id="gold.history.extended.m1",
         requirements=EXTENDED_HISTORY_FULL_GOLD_REQUIREMENTS,
-        include_l2=False,
-    ),
-    "gold.history.extended.m5": GoldDatasetContract(
-        dataset_id="gold.history.extended.m5",
-        requirements=(),
-        include_l2=False,
-    ),
-    "gold.history.extended.m30": GoldDatasetContract(
-        dataset_id="gold.history.extended.m30",
-        requirements=(),
-        include_l2=False,
-    ),
-    "gold.history.extended.h1": GoldDatasetContract(
-        dataset_id="gold.history.extended.h1",
-        requirements=(),
-        include_l2=False,
-    ),
-    "gold.history.extended_full.m1": GoldDatasetContract(
-        dataset_id="gold.history.extended_full.m1",
-        requirements=EXTENDED_HISTORY_FULL_GOLD_REQUIREMENTS,
-        include_l2=False,
-    ),
-    "gold.live.volatility_features.m1": GoldDatasetContract(
-        dataset_id="gold.live.volatility_features.m1",
-        requirements=LIVE_VOLATILITY_GOLD_REQUIREMENTS,
-        include_l2=False,
-        missing_data_policy="observed_only",
-    ),
-    "gold.live.microstructure_features.m1": GoldDatasetContract(
-        dataset_id="gold.live.microstructure_features.m1",
-        requirements=LIVE_MICROSTRUCTURE_GOLD_REQUIREMENTS,
-        include_l2=False,
-        missing_data_policy="observed_only",
-    ),
-    "gold.live.full.m1": GoldDatasetContract(
-        dataset_id="gold.live.full.m1",
-        requirements=LIVE_FULL_GOLD_REQUIREMENTS,
-        include_l2=False,
-        missing_data_policy="observed_only",
-    ),
-    "gold.live.extended.m1": GoldDatasetContract(
-        dataset_id="gold.live.extended.m1",
-        requirements=LIVE_EXTENDED_GOLD_REQUIREMENTS,
-        include_l2=False,
-        missing_data_policy="observed_only",
-    ),
-    "gold.live.extended.m5": GoldDatasetContract(
-        dataset_id="gold.live.extended.m5",
-        requirements=(),
-        include_l2=False,
-        missing_data_policy="observed_only",
-    ),
-    "gold.live.extended.m30": GoldDatasetContract(
-        dataset_id="gold.live.extended.m30",
-        requirements=(),
-        include_l2=False,
-        missing_data_policy="observed_only",
-    ),
-    "gold.live.extended.h1": GoldDatasetContract(
-        dataset_id="gold.live.extended.h1",
-        requirements=(),
-        include_l2=False,
-        missing_data_policy="observed_only",
-    ),
-    "gold.live.full.m5": GoldDatasetContract(
-        dataset_id="gold.live.full.m5",
-        requirements=(),
-        include_l2=False,
-        missing_data_policy="observed_only",
-    ),
-    "gold.live.full.m30": GoldDatasetContract(
-        dataset_id="gold.live.full.m30",
-        requirements=(),
-        include_l2=False,
-        missing_data_policy="observed_only",
-    ),
-    "gold.live.full.h1": GoldDatasetContract(
-        dataset_id="gold.live.full.h1",
-        requirements=(),
-        include_l2=False,
-        missing_data_policy="observed_only",
-    ),
-    "gold.market.full.m1": GoldDatasetContract(
-        dataset_id="gold.market.full.m1",
-        requirements=FULL_MARKET_GOLD_REQUIREMENTS,
-        include_l2=False,
-    ),
-    "gold.hybrid.full_l2.m1": GoldDatasetContract(
-        dataset_id="gold.hybrid.full_l2.m1",
-        requirements=FULL_MARKET_GOLD_REQUIREMENTS,
-        include_l2=True,
     ),
 }
 
@@ -1319,26 +1078,7 @@ GOLD_DATASET_CONTRACTS: dict[str, GoldDatasetContract] = {
 def supported_gold_dataset_ids() -> tuple[str, ...]:
     """Return every supported ``gold-build`` dataset ID in stable order."""
 
-    supported = {
-        "gold.history.full.m1",
-        "gold.history.full.m5",
-        "gold.history.full.m30",
-        "gold.history.full.h1",
-        "gold.history.extended.m1",
-        "gold.history.extended.m5",
-        "gold.history.extended.m30",
-        "gold.history.extended.h1",
-        "gold.history.extended_full.m1",
-        "gold.live.extended.h1",
-        "gold.live.extended.m1",
-        "gold.live.extended.m30",
-        "gold.live.extended.m5",
-        "gold.live.full.m1",
-        "gold.live.full.m5",
-        "gold.live.full.m30",
-        "gold.live.full.h1",
-    }
-    return tuple(sorted(dataset_id for dataset_id in GOLD_DATASET_CONTRACTS if dataset_id in supported))
+    return tuple(sorted(GOLD_DATASET_CONTRACTS))
 
 
 def silver_dataset_contract(dataset_type: str) -> SilverDatasetContract:

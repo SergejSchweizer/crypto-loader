@@ -7,7 +7,7 @@ from datetime import datetime
 
 from application.services.fetch_range_planning import (
     build_missing_ranges_with_optional_head_gap,
-    ranges_in_random_order,
+    sorted_missing_ranges,
 )
 from application.services.fetch_symbol_history import fetch_bootstrap_history_rows, fetch_bounded_daily_rows
 from application.services.gapfill_service import _last_closed_open_ms, _missing_ranges_ms
@@ -151,7 +151,7 @@ def fetch_symbol_volatility(
         return []
 
     fetched: list[VolatilityPoint] = []
-    for start_open_ms, gap_end_ms in ranges_in_random_order(missing_ranges):
+    for start_open_ms, gap_end_ms in sorted_missing_ranges(missing_ranges):
         fetched.extend(
             range_fetcher(
                 exchange=exchange,

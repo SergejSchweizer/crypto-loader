@@ -1,4 +1,4 @@
-# CRYPTO-HISTORY-LOADER
+# CRYPTO-LOADER
 
 Quant research data platform for historical crypto market ingestion, normalization, feature engineering, and model-ready dataset generation.
 
@@ -122,10 +122,8 @@ Run the full configured pipeline:
 uv run python scripts/run_medallion_pipeline.py --config config.yaml
 ```
 
-The scheduled Medallion configuration builds historical Silver inputs and the canonical and extended
-Gold history datasets (`m1`, `m5`, `m30`, `h1`) only. Live snapshot/L2 Silver datasets and all
-`gold.live.*` outputs are excluded; the following PostgreSQL sync publishes the Gold artifacts from
-that history-only build.
+The scheduled Medallion configuration builds the canonical and extended Gold history datasets
+(`m1`, `m5`, `m30`, `h1`). PostgreSQL sync publishes the canonical history-full family.
 
 Build Bronze:
 
@@ -194,46 +192,10 @@ distinct IDs instead of overloading one another.
 The supported historical Gold family is:
 
 - `gold.history.full.m1`: canonical history-only market data;
-- `gold.history.extended.m1`: canonical historical data plus trailing historical-prediction features;
-- `gold.history.extended_full.m1`: compatibility variant of the extended historical contract;
-- `gold.history.full.m5`, `gold.history.full.m30`, and `gold.history.full.h1`: derived from
-  `gold.history.full.m1`;
-- `gold.history.extended.m5`, `gold.history.extended.m30`, and `gold.history.extended.h1`: derived
-  from `gold.history.extended.m1`.
+- `gold.history.extended.m1`: canonical historical data plus trailing historical-prediction features.
 
-`gold.history.extended.m1` and `gold.history.extended_full.m1` keep the canonical
-`gold.history.full.m1` minute schema and add historical-prediction features.
-
-Build the extended live Gold dataset, which keeps the live-full snapshot schema and adds
-deterministic live-derived features:
-
-```bash
-uv run python main.py gold-build \
-  --silver-root lake/silver \
-  --gold-root lake/gold \
-  --exchange deribit \
-  --maxprocesses 4 \
-  --dataset-id gold.live.extended.m1
-```
-
-`gold.live.extended.m1` is built directly from the live snapshot Silver sources. It keeps the
-canonical `gold.live.full.m1` surface and adds causal, same-row live-derived features; it is not
-read back from a previously materialized `gold.live.full.m1` artifact.
-`gold.live.extended.m5`, `gold.live.extended.m30`, and `gold.live.extended.h1`
-are derived from the canonical `gold.live.extended.m1` artifact.
-
-Contract-level live option ticker snapshots are aggregated to one minute-level
-surface row before Gold joins. Tick and daily metadata sources are likewise
-deduplicated to one `(timestamp_m1, exchange, symbol)` row, preventing duplicate-key
-joins and keeping live Gold builds bounded in memory.
-Raw Silver L2 snapshots are normalized from their source `timestamp` contract into the
-Gold minute-level L2 feature contract; perpetual snapshots remain one row per minute,
-while option snapshots are aggregated across contracts before the join.
-
-The canonical live family is `gold.live.full.m1` with derived `m5`, `m30`, and `h1` datasets.
-The extended live family is `gold.live.extended.m1` with derived `m5`, `m30`, and `h1` datasets.
-When several Gold datasets are requested together, the CLI completes each source dataset before
-starting its derived children while keeping symbols parallel within a dataset.
+`gold.history.extended.m1` keeps the canonical `gold.history.full.m1` minute schema and adds
+historical-prediction features.
 
 See [`DATASETS.md`](DATASETS.md) for every supported Gold dataset ID and its complete feature contract.
 
@@ -272,7 +234,6 @@ Gold behavior:
 - the newest matching upstream artifact is selected
 - event-driven trade activity is not forward-filled
 - only the latest three versions are retained per dataset/exchange/symbol lineage
-- live Gold datasets never fill gaps from historical datasets
 
 ## Quality gates
 
@@ -284,11 +245,9 @@ uv run pyright --level error
 uv run ty check
 uv run lint-imports --config .importlinter
 uv run python scripts/validate_config_with_pydantic.py --config config.example.yaml
-uv run python scripts/validate_readme_inventory.py
+uv run python scripts/validate_gold_catalog.py
 uv run --extra dev pytest
 ```
-
-`validate_readme_inventory.py` retains its legacy name for compatibility but validates the authoritative Gold catalog in `DATASETS.md`.
 
 ## Roadmap
 

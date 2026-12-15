@@ -7,13 +7,7 @@ from pathlib import Path
 
 GOLD_HISTORY_DATASET_IDS = (
     "gold.history.full.m1",
-    "gold.history.full.m5",
-    "gold.history.full.m30",
-    "gold.history.full.h1",
     "gold.history.extended.m1",
-    "gold.history.extended.m5",
-    "gold.history.extended.m30",
-    "gold.history.extended.h1",
 )
 
 

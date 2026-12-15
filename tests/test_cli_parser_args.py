@@ -50,31 +50,17 @@ EXPECTED_MEDALLION_SILVER_DATASETS = set(supported_silver_build_ids())
         (["silver-build", "--no-json-output"], {"no_json_output": True}),
         (["gold-build", "--silver-root", "lake/test-silver"], {"silver_root": "lake/test-silver"}),
         (["gold-build", "--gold-root", "lake/test-gold"], {"gold_root": "lake/test-gold"}),
-        (["gold-build", "--l2-root", "lake/test-l2"], {"l2_root": "lake/test-l2"}),
         (["gold-build", "--exchange", "deribit"], {"exchange": "deribit"}),
         (["gold-build", "--symbols", "BTC"], {"symbols": ["BTC"]}),
         (["gold-build", "--dataset-id", "gold.history.full.m1"], {"dataset_id": "gold.history.full.m1"}),
-        (["gold-build", "--dataset-id", "gold.history.full.m5"], {"dataset_id": "gold.history.full.m5"}),
-        (
-            ["gold-build", "--dataset-id", "gold.history.full.m30"],
-            {"dataset_id": "gold.history.full.m30"},
-        ),
-        (["gold-build", "--dataset-id", "gold.history.full.h1"], {"dataset_id": "gold.history.full.h1"}),
         (
             ["gold-build", "--dataset-id", "gold.history.extended.m1"],
             {"dataset_id": "gold.history.extended.m1"},
         ),
-        (["gold-build", "--dataset-id", "gold.history.extended.m5"], {"dataset_id": "gold.history.extended.m5"}),
-        (
-            ["gold-build", "--dataset-id", "gold.history.extended_full.m1"],
-            {"dataset_id": "gold.history.extended_full.m1"},
-        ),
         (["gold-build", "--dataset-version", "v1.2.3"], {"dataset_version": "v1.2.3"}),
         (["gold-build", "--auto-version"], {"auto_version": True}),
         (["gold-build", "--version-base", "v1.0.0"], {"version_base": "v1.0.0"}),
-        (["gold-build", "--manifest"], {"manifest": True}),
         (["gold-build", "--plot"], {"plot": True}),
-        (["gold-build", "--l2-validation-mode", "lenient"], {"l2_validation_mode": "lenient"}),
         (["gold-build", "--retention-keep-versions", "3"], {"retention_keep_versions": 3}),
         (["gold-build", "--maxprocesses", "4"], {"maxprocesses": 4}),
         (["gold-build", "--no-json-output"], {"no_json_output": True}),
@@ -269,18 +255,8 @@ def test_medallion_pipeline_schedules_configured_silver_and_gold_runs() -> None:
     gold_args = gold_cfg.get("cli_args")
     assert isinstance(gold_args, list)
     assert "--dataset-id" not in gold_args
-    assert "--exclude-dataset-id" in gold_args
-    assert set(gold_args[gold_args.index("--exclude-dataset-id") + 1 : gold_args.index("--manifest")]) == {
-        "gold.history.extended_full.m1",
-        "gold.live.extended.h1",
-        "gold.live.extended.m1",
-        "gold.live.extended.m30",
-        "gold.live.extended.m5",
-        "gold.live.full.h1",
-        "gold.live.full.m1",
-        "gold.live.full.m30",
-        "gold.live.full.m5",
-    }
+    assert "--exclude-dataset-id" not in gold_args
+    assert "--manifest" not in gold_args
 
 
 def test_apply_yaml_defaults_keeps_save_parquet_cli_only() -> None:
@@ -299,8 +275,8 @@ def test_apply_yaml_defaults_keeps_save_parquet_cli_only() -> None:
     assert args.lake_root == "lake/from-config"
 
 
-def test_resolve_command_config_supports_bronze_aliases() -> None:
-    config = {"loader": {"save_parquet_lake": True}, "silver-build": {"market": ["spot_ohlcv"]}}
+def test_resolve_command_config_uses_canonical_command_name() -> None:
+    config = {"bronze-build": {"save_parquet_lake": True}, "silver-build": {"market": ["spot_ohlcv"]}}
     assert cli._resolve_command_config("bronze-build", config) == {"save_parquet_lake": True}  # type: ignore[attr-defined]
     assert cli._resolve_command_config("silver-build", config) == {"market": ["spot_ohlcv"]}  # type: ignore[attr-defined]
 
