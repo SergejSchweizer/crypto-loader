@@ -120,7 +120,7 @@ def _catalog_rows(
 
 
 def _repository(connection: CatalogConnection) -> PostgresGoldSyncRepository:
-    settings = PostgresConnectionSettings("10.10.1.3", 54321, "crypto-loader", "market_data", "secret")
+    settings = PostgresConnectionSettings("10.10.1.3", 5432, "crypto_writer", "crypto_loader", "secret")
     return PostgresGoldSyncRepository(settings, connection_factory=lambda _: connection)
 
 

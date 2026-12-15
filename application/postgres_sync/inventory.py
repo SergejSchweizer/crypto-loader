@@ -12,7 +12,12 @@ from typing import Any, cast
 import polars as pl
 
 from application.dataset_contracts import supported_gold_dataset_ids
-from application.postgres_sync.contracts import GoldLineage, GoldSourceSnapshot, validate_unique_table_names
+from application.postgres_sync.contracts import (
+    POSTGRES_GOLD_DATASET_IDS,
+    GoldLineage,
+    GoldSourceSnapshot,
+    validate_unique_table_names,
+)
 from application.services.gold_publication import (
     GOLD_PUBLICATION_RESULT_VERSION,
     validate_gold_artifact_attestation,
@@ -188,7 +193,8 @@ def discover_declared_gold_lineages(
     if not isinstance(artifacts, list):
         raise ValueError("Gold publication result artifacts must be a list")
     supported = set(supported_gold_dataset_ids())
-    validate_unique_table_names(tuple(supported))
+    postgres_datasets = set(POSTGRES_GOLD_DATASET_IDS)
+    validate_unique_table_names(POSTGRES_GOLD_DATASET_IDS)
     snapshots: list[GoldSourceSnapshot] = []
     declared_lineages: set[GoldLineage] = set()
     for artifact in artifacts:
@@ -198,6 +204,8 @@ def discover_declared_gold_lineages(
         lineage = _lineage_from_manifest(artifact_payload)
         if lineage.dataset_id not in supported:
             raise ValueError("Gold publication result declares an unregistered dataset")
+        if lineage.dataset_id not in postgres_datasets:
+            continue
         if lineage in declared_lineages:
             raise ValueError("Gold publication result contains duplicate lineages")
         declared_lineages.add(lineage)
@@ -224,14 +232,15 @@ def discover_current_gold_lineages(gold_root: str | Path) -> tuple[GoldSourceSna
     root = Path(gold_root)
     if not root.exists():
         return ()
-    supported = supported_gold_dataset_ids()
-    validate_unique_table_names(supported)
+    supported = set(supported_gold_dataset_ids())
+    postgres_datasets = tuple(dataset_id for dataset_id in POSTGRES_GOLD_DATASET_IDS if dataset_id in supported)
+    validate_unique_table_names(POSTGRES_GOLD_DATASET_IDS)
     by_lineage: dict[
         GoldLineage,
         list[tuple[tuple[int, int, int], datetime, Path, dict[str, object]]],
     ] = {}
 
-    for dataset_id in supported:
+    for dataset_id in postgres_datasets:
         for manifest_path in _candidate_manifests(root, dataset_id):
             payload = _manifest_payload(manifest_path)
             lineage = _lineage_from_manifest(payload)

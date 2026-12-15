@@ -10,11 +10,13 @@ import psycopg
 from provision_postgres_sync_role import (
     APP_ROLE,
     CONSUMER_SCHEMA,
+    READER_ROLE,
     SYNC_SCHEMA,
     ProvisioningCursor,
     _apply_migrations,
     _current_user,
     _ensure_role,
+    _ensure_reader_role,
     _ensure_schema,
     _grant_runtime_table_privileges,
     _migration_tables,
@@ -28,12 +30,20 @@ from application.postgres_sync.schema import bootstrap_migration, build_postgres
 def main() -> int:
     admin_dsn = os.environ["TEST_POSTGRES_ADMIN_DSN"]
     runtime_dsn = os.environ["TEST_POSTGRES_RUNTIME_DSN"]
+    reader_dsn = os.environ["TEST_POSTGRES_READER_DSN"]
     admin = conninfo_to_dict(admin_dsn)
     runtime = conninfo_to_dict(runtime_dsn)
-    if any(admin.get(key) != runtime.get(key) for key in ("host", "port", "dbname")):
-        raise ValueError("CI PostgreSQL admin/runtime DSNs must target the same database")
+    reader = conninfo_to_dict(reader_dsn)
+    if any(
+        admin.get(key) != other.get(key)
+        for other in (runtime, reader)
+        for key in ("host", "port", "dbname")
+    ):
+        raise ValueError("CI PostgreSQL admin/runtime/reader DSNs must target the same database")
     if runtime.get("user") != APP_ROLE or not runtime.get("password"):
-        raise ValueError("CI PostgreSQL runtime DSN must configure the crypto-loader role and password")
+        raise ValueError("CI PostgreSQL runtime DSN must configure the crypto_writer role and password")
+    if reader.get("user") != READER_ROLE or not reader.get("password"):
+        raise ValueError("CI PostgreSQL reader DSN must configure the crypto_reader role and password")
 
     source_schema = cast(
         dict[str, pl.DataType],
@@ -51,6 +61,7 @@ def main() -> int:
         with connection.cursor() as raw_cursor:
             cursor = cast(ProvisioningCursor, raw_cursor)
             _ensure_role(cursor, str(runtime["password"]))
+            _ensure_reader_role(cursor, str(reader["password"]))
             admin_role = _current_user(cursor)
             _ensure_schema(cursor, CONSUMER_SCHEMA, admin_role)
             _ensure_schema(cursor, SYNC_SCHEMA, admin_role)

@@ -157,7 +157,8 @@ jobs:
     env:
       TEST_POSTGRES_DSN: postgresql://postgres:postgres-test-only@127.0.0.1:5432/crypto_loader_test
       TEST_POSTGRES_ADMIN_DSN: postgresql://postgres:postgres-test-only@127.0.0.1:5432/crypto_loader_test
-      TEST_POSTGRES_RUNTIME_DSN: postgresql://crypto-loader:crypto-runtime-test-only@127.0.0.1:5432/crypto_loader_test
+      TEST_POSTGRES_RUNTIME_DSN: postgresql://crypto_writer:crypto-runtime-test-only@127.0.0.1:5432/crypto_loader_test
+      TEST_POSTGRES_READER_DSN: postgresql://crypto_reader:crypto-reader-test-only@127.0.0.1:5432/crypto_loader_test
 
     steps:
       - name: Checkout repository
@@ -220,7 +221,8 @@ jobs:
     env:
       TEST_POSTGRES_DSN: postgresql://postgres:postgres-test-only@127.0.0.1:5432/crypto_loader_test
       TEST_POSTGRES_ADMIN_DSN: postgresql://postgres:postgres-test-only@127.0.0.1:5432/crypto_loader_test
-      TEST_POSTGRES_RUNTIME_DSN: postgresql://crypto-loader:crypto-runtime-test-only@127.0.0.1:5432/crypto_loader_test
+      TEST_POSTGRES_RUNTIME_DSN: postgresql://crypto_writer:crypto-runtime-test-only@127.0.0.1:5432/crypto_loader_test
+      TEST_POSTGRES_READER_DSN: postgresql://crypto_reader:crypto-reader-test-only@127.0.0.1:5432/crypto_loader_test
 
     steps:
       - name: Checkout repository
@@ -446,7 +448,8 @@ jobs:
     env:
       TEST_POSTGRES_DSN: postgresql://postgres:postgres-test-only@127.0.0.1:5432/crypto_loader_test
       TEST_POSTGRES_ADMIN_DSN: postgresql://postgres:postgres-test-only@127.0.0.1:5432/crypto_loader_test
-      TEST_POSTGRES_RUNTIME_DSN: postgresql://crypto-loader:crypto-runtime-test-only@127.0.0.1:5432/crypto_loader_test
+      TEST_POSTGRES_RUNTIME_DSN: postgresql://crypto_writer:crypto-runtime-test-only@127.0.0.1:5432/crypto_loader_test
+      TEST_POSTGRES_READER_DSN: postgresql://crypto_reader:crypto-reader-test-only@127.0.0.1:5432/crypto_loader_test
 
     steps:
       - name: Checkout repository

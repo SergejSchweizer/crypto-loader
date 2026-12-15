@@ -117,7 +117,7 @@ class FakeConnection:
 
 
 def _settings() -> PostgresConnectionSettings:
-    return PostgresConnectionSettings("10.10.1.3", 54321, "crypto-loader", "market_data", "fake-secret")
+    return PostgresConnectionSettings("10.10.1.3", 5432, "crypto_writer", "crypto_loader", "fake-secret")
 
 
 def _schema() -> Any:
@@ -175,13 +175,13 @@ def _catalog_rows(
 def test_settings_exact_endpoint_and_secret_redaction() -> None:
     settings = _settings()
     assert settings.host == "10.10.1.3"
-    assert settings.port == 54321
-    assert settings.user == "crypto-loader"
+    assert settings.port == 5432
+    assert settings.user == "crypto_writer"
     assert "fake-secret" not in repr(settings)
     with pytest.raises(ValueError):
-        PostgresConnectionSettings("localhost", 54321, "crypto-loader", "db", "secret")
+        PostgresConnectionSettings("localhost", 5432, "crypto_writer", "crypto_loader", "secret")
     with pytest.raises(ValueError, match="timeout"):
-        PostgresConnectionSettings("10.10.1.3", 54321, "crypto-loader", "db", "secret", lock_timeout_ms=0)
+        PostgresConnectionSettings("10.10.1.3", 5432, "crypto_writer", "crypto_loader", "secret", lock_timeout_ms=0)
 
 
 def test_safe_database_error_code_includes_sqlstate_without_database_message() -> None:

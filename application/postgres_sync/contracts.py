@@ -9,12 +9,18 @@ from pathlib import Path
 from typing import Protocol, runtime_checkable
 
 POSTGRES_HOST = "10.10.1.3"
-POSTGRES_PORT = 54321
-POSTGRES_ROLE = "crypto-loader"
+POSTGRES_PORT = 5432
+POSTGRES_ROLE = "crypto_writer"
 POSTGRES_CONSUMER_SCHEMA = "crypto_loader"
 POSTGRES_SYNC_SCHEMA = "crypto_loader_sync"
 POSTGRES_SYNC_STATE_TABLE = "gold_sync_state"
 POSTGRES_ROW_HASH_TABLE = "gold_row_hashes"
+POSTGRES_GOLD_DATASET_IDS = (
+    "gold.history.full.h1",
+    "gold.history.full.m1",
+    "gold.history.full.m30",
+    "gold.history.full.m5",
+)
 POSTGRES_TIMESTAMP_TYPE = "TIMESTAMPTZ(6)"
 POSTGRES_SESSION_TIMEZONE = "UTC"
 SOURCE_TIMESTAMP_UNIT = "us"

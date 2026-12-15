@@ -15,7 +15,7 @@ from application.services.postgres_reconstruction import ReconstructionError, ru
 def _report(status: str, checks: list[dict[str, object]]) -> dict[str, object]:
     return {
         "status": status,
-        "endpoint": {"host": "10.10.1.3", "port": 54321, "database": "market_data", "password": "secret"},
+        "endpoint": {"host": "10.10.1.3", "port": 5432, "database": "market_data", "password": "secret"},
         "checks": checks,
     }
 
@@ -105,7 +105,7 @@ def test_correctable_drift_reconstructs_in_required_order(tmp_path: Path) -> Non
         "disable",
         "host-lock",
         "postgres-lock",
-        "endpoint:10.10.1.3:54321:market_data",
+        "endpoint:10.10.1.3:5432:market_data",
         "backup",
         "schemas",
         "dml-role",
@@ -147,7 +147,7 @@ def test_failed_independent_verification_keeps_scheduler_disabled(tmp_path: Path
         "disable",
         "host-lock",
         "postgres-lock",
-        "endpoint:10.10.1.3:54321:market_data",
+        "endpoint:10.10.1.3:5432:market_data",
         "backup",
         "schemas",
         "dml-role",

@@ -12,6 +12,7 @@ from scripts.provision_postgres_sync_role import (
     CONSUMER_SCHEMA,
     POSTGRES_HOST,
     POSTGRES_PORT,
+    READER_ROLE,
     SYNC_SCHEMA,
     ProvisioningConfig,
     _apply_migrations,
@@ -40,7 +41,7 @@ def _valid_env() -> dict[str, str]:
     return {
         "PGHOST": POSTGRES_HOST,
         "PGPORT": str(POSTGRES_PORT),
-        "PGDATABASE": "market_data",
+        "PGDATABASE": "crypto_loader",
         "PGADMINUSER": "postgres-admin",
         "GOLD_ROOT": "/test/gold",
         "PGADMINPASSWORD": "fake-admin-secret",
@@ -51,9 +52,10 @@ def _valid_env() -> dict[str, str]:
 def test_provisioning_config_exact_identity_and_redaction() -> None:
     config = ProvisioningConfig.from_mapping(_valid_env())
     assert config.host == "10.10.1.3"
-    assert config.port == 54321
-    assert config.database == "market_data"
-    assert APP_ROLE == "crypto-loader"
+    assert config.port == 5432
+    assert config.database == "crypto_loader"
+    assert APP_ROLE == "crypto_writer"
+    assert READER_ROLE == "crypto_reader"
     assert CONSUMER_SCHEMA == "crypto_loader"
     assert SYNC_SCHEMA == "crypto_loader_sync"
     rendered = repr(config)
@@ -78,7 +80,8 @@ def test_wrong_endpoint_is_rejected() -> None:
 
 def test_static_sql_contains_only_least_privilege_contract() -> None:
     sql_text = (Path(__file__).resolve().parents[1] / "infra/postgres/provisioning.sql").read_text(encoding="utf-8")
-    assert '"crypto-loader"' in sql_text
+    assert '"crypto_writer"' in sql_text
+    assert '"crypto_reader"' in sql_text
     assert '"crypto_loader"' in sql_text
     assert '"crypto_loader_sync"' in sql_text
     for token in ("NOINHERIT", "NOSUPERUSER", "NOCREATEDB", "NOCREATEROLE", "NOREPLICATION", "NOBYPASSRLS"):
@@ -107,7 +110,7 @@ def test_existing_role_is_hardened_to_exact_attributes() -> None:
     _ensure_role(cursor, "replacement-secret")
 
     assert len(cursor.queries) == 2
-    assert cursor.queries[-1].startswith('ALTER ROLE "crypto-loader"')
+    assert cursor.queries[-1].startswith('ALTER ROLE "crypto_writer"')
     for token in ("LOGIN", "NOINHERIT", "NOSUPERUSER", "NOCREATEDB", "NOCREATEROLE", "NOREPLICATION", "NOBYPASSRLS"):
         assert token in cursor.queries[-1]
 
@@ -150,8 +153,8 @@ def test_admin_bootstrap_owns_ddl_and_runtime_schema_grants_exclude_create() -> 
 
     trace = "\n".join(cursor.queries)
     assert 'ALTER SCHEMA "crypto_loader" OWNER TO "postgres-admin"' in trace
-    assert 'REVOKE ALL ON SCHEMA "crypto_loader" FROM "crypto-loader"' in trace
-    assert 'GRANT USAGE ON SCHEMA "crypto_loader" TO "crypto-loader"' in trace
+    assert 'REVOKE ALL ON SCHEMA "crypto_loader" FROM "crypto_writer"' in trace
+    assert 'GRANT USAGE ON SCHEMA "crypto_loader" TO "crypto_writer"' in trace
     assert "GRANT USAGE, CREATE" not in trace
     assert "CREATE TABLE IF NOT EXISTS" in trace
 
@@ -166,5 +169,8 @@ def test_runtime_table_grants_match_consumer_digest_and_state_operations() -> No
     assert 'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "crypto_loader"."gold_history_full_m1"' in trace
     assert 'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "crypto_loader_sync"."gold_row_hashes"' in trace
     assert 'GRANT SELECT, INSERT, UPDATE ON TABLE "crypto_loader_sync"."gold_sync_state"' in trace
+    assert 'GRANT SELECT ON TABLE "crypto_loader"."gold_history_full_m1" TO "crypto_reader"' in trace
+    assert 'GRANT USAGE ON SCHEMA "crypto_loader" TO "crypto_reader"' in trace
+    assert 'REVOKE ALL ON SCHEMA "crypto_loader_sync" FROM "crypto_reader"' in trace
     state_grant = next(query for query in cursor.queries if "GRANT" in query and "gold_sync_state" in query)
     assert "DELETE" not in state_grant

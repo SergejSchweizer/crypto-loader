@@ -7,17 +7,28 @@ creates or migrates the `crypto_loader` and `crypto_loader_sync` schemas and the
 tables. Run it with a PostgreSQL administrator identity. The schemas and tables
 remain owned by that administrator.
 
-Normal `gold-sync-postgres` execution connects only as `crypto-loader`. It validates
-the PR-85 catalog metadata and performs DML; it never creates, alters, or drops a
-schema or table.
+Normal `gold-sync-postgres` execution connects as `crypto_writer` to database
+`crypto_loader`. It synchronizes only the four canonical historical datasets
+`gold.history.full.m1`, `.m5`, `.m30`, and `.h1`; extended, live, and other Gold
+datasets are intentionally excluded. Their PostgreSQL tables live in schema
+`crypto_loader`; sync checkpoints and row digests live separately in
+`crypto_loader_sync`. The writer validates the
+PR-85 catalog metadata and performs DML; it never creates, alters, or drops a schema
+or table. Consumer applications connect as `crypto_reader`, which has `SELECT` only
+on tables in schema `crypto_loader` and no access to sync metadata.
 
-The runtime role is `LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE
+The writer role is `LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE
 NOREPLICATION NOBYPASSRLS`. It has:
 
 - `USAGE` on `crypto_loader` and `crypto_loader_sync`, without `CREATE`.
 - `SELECT, INSERT, UPDATE, DELETE` on registered consumer tables.
 - `SELECT, INSERT, UPDATE, DELETE` on `crypto_loader_sync.gold_row_hashes`.
 - `SELECT, INSERT, UPDATE` on `crypto_loader_sync.gold_sync_state`.
+
+The reader role is also a constrained `LOGIN NOINHERIT NOSUPERUSER NOCREATEDB
+NOCREATEROLE NOREPLICATION NOBYPASSRLS` role. It receives `USAGE` on
+`crypto_loader` and `SELECT` on its registered consumer tables only. It receives no
+schema or table privileges in `crypto_loader_sync`.
 
 No runtime role membership or `PUBLIC` table grant is permitted in the two owned
 schemas.
@@ -46,8 +57,8 @@ Export the protected settings in the administrator's process environment:
 
 ```bash
 export PGHOST=10.10.1.3
-export PGPORT=54321
-export PGDATABASE=market_data
+export PGPORT=5432
+export PGDATABASE=crypto_loader
 export PGADMINUSER=postgres-admin
 export PGADMINPASSWORD
 export PGPASSWORD
@@ -56,15 +67,17 @@ python scripts/provision_postgres_sync_role.py
 ```
 
 `PGADMINPASSWORD` authenticates the administrator connection. `PGPASSWORD` is the
-runtime role password to install; neither value is accepted as a command argument,
+writer-role password to install; the existing `crypto_reader` password is preserved.
+Neither administrator nor writer password is accepted as a command argument,
 rendered in logs, or stored in migration metadata. `GOLD_ROOT` must contain the
 certified current registered Gold artifacts used to generate PR-85 bootstrap
 metadata.
 
 Provisioning is transactional and idempotent. It transfers legacy schemas owned by
-`crypto-loader` to the connected administrator, applies deterministic table DDL,
-replaces runtime grants, and reads the role, ownership, and grants back from the
-catalog before commit. Unexpected ownership, role membership, or grants fail closed.
+`crypto_writer` or `crypto-loader` to the connected administrator, applies
+deterministic table DDL, replaces writer and reader grants, and reads back exact schema
+ownership, role attributes, and table grants before commit. Unexpected ownership, role
+membership, or grants fail closed.
 
 Run administrator provisioning after a registered Gold schema change and before
 starting runtime synchronization. A runtime catalog mismatch is a migration-required
@@ -80,7 +93,7 @@ export TEST_POSTGRES_RUNTIME_DSN
 python -m pytest --no-cov -q tests/test_postgres_runtime_privileges.py
 ```
 
-The runtime DSN must authenticate exactly as `crypto-loader`. The probes create an
+The runtime DSN must authenticate exactly as `crypto_writer`. The probes create an
 administrator-owned temporary consumer table, verify runtime insert/update/select/
 delete, prove runtime create/alter/drop failures, and remove the probe table. They
 also read back exact schema ownership, role attributes, and table grants.

@@ -34,8 +34,8 @@ from application.postgres_sync import (
 
 def test_exact_postgres_identity_constants() -> None:
     assert POSTGRES_HOST == "10.10.1.3"
-    assert POSTGRES_PORT == 54321
-    assert POSTGRES_ROLE == "crypto-loader"
+    assert POSTGRES_PORT == 5432
+    assert POSTGRES_ROLE == "crypto_writer"
     assert POSTGRES_CONSUMER_SCHEMA == "crypto_loader"
     assert POSTGRES_SYNC_SCHEMA == "crypto_loader_sync"
     assert POSTGRES_SYNC_STATE_TABLE == "gold_sync_state"

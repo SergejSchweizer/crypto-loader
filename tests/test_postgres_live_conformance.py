@@ -83,8 +83,8 @@ class _ProbeCursor:
 def _config() -> PostgresSyncConfig:
     return PostgresSyncConfig(
         host="10.10.1.3",
-        port=54321,
-        user="crypto-loader",
+        port=5432,
+        user="crypto_writer",
         database="crypto_loader_test",
         password="never-write-this-secret",
     )
@@ -158,7 +158,7 @@ def test_verifier_writes_sanitized_fail_report_when_gold_cannot_be_certified(
     serialized = json.dumps(payload, sort_keys=True)
     assert report.status == "FAIL"
     assert payload["status"] == "FAIL"
-    assert payload["endpoint"]["user"] == "crypto-loader"
+    assert payload["endpoint"]["user"] == "crypto_writer"
     assert "never-write-this-secret" not in serialized
     assert "malformed source artifact" not in serialized
     assert payload["checks"] == [
