@@ -153,13 +153,17 @@ def _ensure_reader_role(cursor: ProvisioningCursor, password: str | None = None)
     exists = cursor.fetchone() is not None
     if not exists and not password:
         raise RuntimeError("PostgreSQL read-only role must be provisioned before Gold schema setup")
-    verb = "ALTER ROLE" if exists else "CREATE ROLE"
-    password_sql = "" if password is None else f" PASSWORD {sql.Literal(password).as_string(None)}"
-    cursor.execute(
-        sql.SQL("{} {} WITH LOGIN{} NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS").format(
-            sql.SQL(verb), sql.Identifier(READER_ROLE), sql.SQL(password_sql)
-        )
-    )
+    password_clause = sql.SQL("") if password is None else sql.SQL(" PASSWORD {}").format(sql.Literal(password))
+    role_identifier = sql.Identifier(READER_ROLE)
+    if exists:
+        statement = sql.SQL(
+            "ALTER ROLE {} WITH LOGIN{} NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"
+        ).format(role_identifier, password_clause)
+    else:
+        statement = sql.SQL(
+            "CREATE ROLE {} WITH LOGIN{} NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"
+        ).format(role_identifier, password_clause)
+    cursor.execute(statement)
 
 
 def _validate_reader_role(cursor: ProvisioningCursor) -> bool:

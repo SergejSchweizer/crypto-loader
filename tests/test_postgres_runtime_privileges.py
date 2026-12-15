@@ -115,7 +115,12 @@ def test_real_runtime_catalog_and_exact_grants() -> None:
                 (CONSUMER_SCHEMA, SYNC_SCHEMA),
             )
             reader_grants = {(str(row[0]), str(row[1]), str(row[2])) for row in cursor.fetchall()}
-    assert reader_grants == {(schema_name, table_name, "SELECT") for schema_name, table_name in tables if schema_name == CONSUMER_SCHEMA}
+    expected_reader_grants = {
+        (schema_name, table_name, "SELECT")
+        for schema_name, table_name in tables
+        if schema_name == CONSUMER_SCHEMA
+    }
+    assert reader_grants == expected_reader_grants
     with psycopg.connect(reader_dsn) as connection:
         with connection.cursor() as cursor:
             cursor.execute("SELECT has_schema_privilege(current_user, %s, 'USAGE')", (CONSUMER_SCHEMA,))
