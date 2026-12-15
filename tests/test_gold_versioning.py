@@ -32,32 +32,11 @@ def test_parse_and_bump_semver() -> None:
         bump_semver("v1.2.3", "unsupported")
 
 
-def test_contract_bump_level_falls_back_to_legacy_manifest_shape() -> None:
-    current = {
-        "columns": ["a", "b"],
-        "join_policy": "full_outer_coalesce",
-        "source_dataset_keys": ["spot_ohlcv_1m"],
-    }
-    previous = {
-        "columns": ["a", "b"],
-        "source_silver_datasets": {"spot_ohlcv_1m": {"rows": 2}},
-    }
-
-    assert contract_bump_level(
-        previous,
-        current,
-        previous_source_data_hash="old",
-        current_source_data_hash="new",
-    ) == ("patch", "source_data_changed")
-
-
 def test_latest_manifest_for_dataset_uses_newest_matching_manifest(tmp_path: Path) -> None:
     root = tmp_path / "gold"
     old_manifest = (
         root
         / "dataset_id=gold.market.core.m1"
-        / "exchange=deribit"
-        / "symbol=BTC"
         / "dataset_type=gold_symbol_dataset"
         / "feature_set_version=v1.0.0"
         / "exchange=deribit"

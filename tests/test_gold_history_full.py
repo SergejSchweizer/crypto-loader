@@ -10,7 +10,7 @@ import pytest
 
 from application.dataset_contracts import SILVER_HISTORICAL_PREDICTION_FEATURE_COLUMNS, gold_dataset_contract
 from application.services.gold_service import build_gold_for_symbol
-from tests.test_gold_regime_features import _write_silver
+from tests.gold_test_helpers import write_silver as _write_silver
 
 pl = pytest.importorskip("polars")
 

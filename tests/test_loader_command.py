@@ -12,6 +12,7 @@ from typing import Any, cast
 import pytest
 
 from api.commands import loader as loader_cmd
+from api.commands import loader_planning
 from api.commands.loader_execution import FetchAllTaskGroupsResult
 from application.dto import CandleFetchTaskDTO, PersistResultDTO, TradeFetchTaskDTO
 from application.services.bronze_runtime_service import BronzeRuntimeBoundsContext
@@ -321,7 +322,7 @@ def test_symbol_start_bound_caps_to_today_in_tail_mode() -> None:
 
 
 def test_parse_exchange_symbol_start_dates_parses_canonical_pairs() -> None:
-    parsed = loader_cmd._parse_exchange_symbol_start_dates(["deribit:BTCUSDT=2023-04-24", "DERIBIT:SOL=2024-02-27"])
+    parsed = loader_planning.parse_exchange_symbol_start_dates(["deribit:BTCUSDT=2023-04-24", "DERIBIT:SOL=2024-02-27"])
     assert parsed["deribit:BTC"] == int(datetime(2023, 4, 24, 0, 0, tzinfo=UTC).timestamp() * 1000)
     assert parsed["deribit:SOL"] == int(datetime(2024, 2, 27, 0, 0, tzinfo=UTC).timestamp() * 1000)
 
@@ -531,7 +532,7 @@ def test_run_bronze_build_uses_symbols_for_trade_tasks(monkeypatch) -> None:  # 
 
 def test_sanitize_symbols_requires_list_input() -> None:
     with pytest.raises(ValueError, match="Symbols must be provided as a list"):
-        loader_cmd._sanitize_symbols("BTC", logger=logging.getLogger("test"))  # type: ignore[arg-type]
+        loader_planning.sanitize_symbols("BTC", logger=logging.getLogger("test"))
 
 
 def test_resolved_symbol_groups_sanitizes_and_sorts() -> None:
@@ -539,7 +540,7 @@ def test_resolved_symbol_groups_sanitizes_and_sorts() -> None:
         symbols=["BTC", " ", None, "ETH"],
     )
 
-    ohlcv_symbols, perp_trade_symbols, options_trade_symbols = loader_cmd._resolved_symbol_groups(
+    ohlcv_symbols, perp_trade_symbols, options_trade_symbols = loader_planning.resolved_symbol_groups(
         args=args,
         logger=logging.getLogger("test"),
     )

@@ -32,7 +32,7 @@ config-check:
 	uv run python scripts/validate_config_with_pydantic.py --config config.example.yaml
 
 readme-inventory-check:
-	uv run python scripts/validate_readme_inventory.py
+	uv run python scripts/validate_gold_catalog.py
 
 conventional-commit:
 	uv run python scripts/validate_conventional_commit.py --latest
