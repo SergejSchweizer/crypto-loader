@@ -118,6 +118,11 @@ def get_json(
                 _retry_sleep(attempt=attempt, backoff_s=backoff)
                 continue
             raise HttpClientError(f"Connection error for {diagnostic_url}: {exc.reason}") from exc
+        except ConnectionError as exc:
+            if attempt < retries:
+                _retry_sleep(attempt=attempt, backoff_s=backoff)
+                continue
+            raise HttpClientError(f"Connection error for {diagnostic_url}: {exc}") from exc
         except TimeoutError as exc:
             if attempt < retries:
                 _retry_sleep(attempt=attempt, backoff_s=backoff)
