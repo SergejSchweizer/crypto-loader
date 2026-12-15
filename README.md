@@ -274,14 +274,6 @@ Gold behavior:
 - only the latest three versions are retained per dataset/exchange/symbol lineage
 - live Gold datasets never fill gaps from historical datasets
 
-Gold mirror:
-
-- every successful `gold-build` mirrors `lake/gold` to `/volume1/Temp/gold`
-- the mirror uses `rsync -a --delete`, copying only changed files and removing stale destination artifacts
-- use `--no-mirror-gold-to-temp` only when a successful build must not update the NAS staging copy
-- a separate Sunday 21:00 server-local cron job copies every `*.parquet` file, preserving the Gold directory structure under `/volume1/Temp/Quotes`
-- this weekly copy is additive: it updates changed Parquet files and leaves non-Parquet or stale destination files untouched
-
 ## Quality gates
 
 ```bash
