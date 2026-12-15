@@ -221,6 +221,60 @@ def test_run_bronze_build_persists_trade_chunks_incrementally(
     assert persisted_markets == ["perp", "option"]
 
 
+def test_run_bronze_build_exits_nonzero_when_fetch_tasks_fail(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+
+    class _NoopLock:
+        def __init__(self, lock_path: str) -> None:
+            del lock_path
+
+        def __enter__(self) -> None:
+            return None
+
+        def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
+            del exc_type, exc, tb
+
+    def _fake_fetch_all_task_groups(**kwargs: object) -> FetchAllTaskGroupsResult:
+        del kwargs
+        return FetchAllTaskGroupsResult(
+            candle_results={},
+            candle_errors={},
+            open_interest_results={},
+            open_interest_errors={},
+            funding_results={},
+            funding_errors={},
+            volatility_results={},
+            volatility_errors={},
+            trade_results={},
+            trade_errors={("deribit", "option", "BTC"): "HTTP 503"},
+        )
+
+    monkeypatch.setattr(loader_cmd, "SingleInstanceLock", _NoopLock)
+    monkeypatch.setattr(loader_cmd, "_fetch_all_task_groups", _fake_fetch_all_task_groups)
+    monkeypatch.setattr(loader_cmd, "persist_loader_outputs_dto", lambda **kwargs: PersistResultDTO([]))
+    monkeypatch.setattr(loader_cmd, "ensure_bronze_sidecars", lambda **kwargs: [])
+    args = argparse.Namespace(
+        exchange="deribit",
+        exchanges=None,
+        market=["options_trades"],
+        symbols=["BTC"],
+        perp_trade_symbols=["BTC"],
+        options_trade_symbols=["BTC"],
+        save_parquet_lake=True,
+        lake_root=str(tmp_path),
+        no_json_output=True,
+        tail_delta_only=True,
+    )
+
+    with pytest.raises(SystemExit) as exc_info:
+        loader_cmd.run_bronze_build(args=args, logger=logging.getLogger("test_bronze_fetch_failure"))
+
+    assert exc_info.value.code == 1
+
+
 def test_exchange_symbol_start_dates_override_symbol_and_global_bounds() -> None:
     original_context = loader_cmd._RUNTIME_ADAPTER.context
     try:

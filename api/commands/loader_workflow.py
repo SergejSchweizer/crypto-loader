@@ -362,6 +362,19 @@ def run_bronze_build(
                     "Retaining Bronze checkpoint '%s' for resume; failures remain",
                     checkpoint_path,
                 )
+            failed_task_count = sum(
+                len(errors)
+                for errors in (
+                    task_errors,
+                    open_interest_errors,
+                    funding_errors,
+                    volatility_index_data_errors,
+                    trade_errors,
+                )
+            )
+            if failed_task_count:
+                logger.error("Bronze build failed tasks=%s; checkpoint retained for retry", failed_task_count)
+                raise SystemExit(1)
             logger.info("Command complete: bronze-build")
     except dependencies.single_instance_error as exc:
         logger.warning("Single-instance lock active")

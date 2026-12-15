@@ -82,6 +82,25 @@ def test_get_json_retries_on_http_500_then_succeeds(monkeypatch: pytest.MonkeyPa
     assert calls["count"] == 2
 
 
+def test_get_json_default_retries_transient_http_503_until_recovered(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("DEPTH_HTTP_MAX_RETRIES", raising=False)
+    calls = 0
+
+    def fake_urlopen(url: str, timeout: float) -> _FakeResponse:
+        nonlocal calls
+        del timeout
+        calls += 1
+        if calls < 5:
+            raise HTTPError(url=url, code=503, msg="temporarily unavailable", hdrs=Message(), fp=None)
+        return _FakeResponse('{"ok": true}')
+
+    monkeypatch.setattr(http_client, "urlopen", fake_urlopen)
+    monkeypatch.setattr(http_client, "_retry_sleep", lambda attempt, backoff_s: None)
+
+    assert get_json("https://example.com") == {"ok": True}
+    assert calls == 5
+
+
 def test_get_json_does_not_retry_on_http_400(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: dict[str, int] = {"count": 0}
 
