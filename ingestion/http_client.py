@@ -96,7 +96,7 @@ def get_json(
     request_url = f"{url}?{query}" if query else url
     diagnostic_url = _diagnostic_url(request_url)
     timeout_value = timeout_s if timeout_s is not None else _env_float("DEPTH_HTTP_TIMEOUT_S", 8.0)
-    retries = max_retries if max_retries is not None else _env_int("DEPTH_HTTP_MAX_RETRIES", 2)
+    retries = max_retries if max_retries is not None else _env_int("DEPTH_HTTP_MAX_RETRIES", 5)
     backoff = retry_backoff_s if retry_backoff_s is not None else _env_float("DEPTH_HTTP_RETRY_BACKOFF_S", 0.5)
 
     for attempt in range(retries + 1):
