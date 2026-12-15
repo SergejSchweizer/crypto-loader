@@ -27,7 +27,7 @@ from application.services.bronze_runtime_service import (
 
 @dataclass(frozen=True)
 class BronzeWorkflowDependencies:
-    """Patchable side-effect and compatibility hooks used by the Bronze workflow."""
+    """Injected side-effect dependencies used by the Bronze workflow."""
 
     configure_bronze_start_bounds: Callable[[argparse.Namespace, logging.Logger], None]
     current_runtime_bounds_context: Callable[[], BronzeRuntimeBoundsContext]
@@ -38,7 +38,6 @@ class BronzeWorkflowDependencies:
     bronze_checkpoint_path: Callable[[], Path]
     bronze_checkpoint_fingerprint: Callable[..., str]
     load_bronze_checkpoint: Callable[..., dict[str, set[str]]]
-    hydrate_checkpoint_aliases: Callable[..., None]
     write_bronze_checkpoint: Callable[..., None]
     fetch_all_task_groups: Callable[..., object]
     persist_loader_outputs: Callable[..., object]
@@ -92,11 +91,6 @@ def run_bronze_build(
                 plan.options_trade_symbols,
             )
             key_maps = bronze_checkpoint_key_maps(plan)
-            candle_key_map = key_maps.candle
-            open_interest_key_map = key_maps.open_interest
-            funding_key_map = key_maps.funding
-            volatility_key_map = key_maps.volatility_index_data
-            trade_key_map = key_maps.trade
             checkpoint_path = dependencies.bronze_checkpoint_path()
             checkpoint_enabled = bool(args.save_parquet_lake) or checkpoint_path.exists()
             checkpoint_fingerprint = dependencies.bronze_checkpoint_fingerprint(args=args, plan=plan)
@@ -120,20 +114,6 @@ def run_bronze_build(
                         "Ignoring Bronze checkpoint '%s' for full-gap-fill run; lake gaps will be rescanned",
                         checkpoint_path,
                     )
-            dependencies.hydrate_checkpoint_aliases(
-                completed=checkpoint_completed,
-                candle_tasks=state.candle_tasks,
-                open_interest_tasks=state.open_interest_tasks,
-                funding_tasks=state.funding_tasks,
-                volatility_index_data_tasks=state.volatility_index_data_tasks,
-                trade_tasks=state.trade_tasks,
-                candle_key_map=candle_key_map,
-                open_interest_key_map=open_interest_key_map,
-                funding_key_map=funding_key_map,
-                volatility_key_map=volatility_key_map,
-                trade_key_map=trade_key_map,
-            )
-
             pending_tasks = apply_checkpoint_filter_with_key_maps(
                 candle_tasks=state.candle_tasks,
                 open_interest_tasks=state.open_interest_tasks,

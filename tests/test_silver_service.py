@@ -860,8 +860,8 @@ def test_build_perps_trades_1m_feature_for_symbol(tmp_path: Path) -> None:
     assert out_file.exists()
 
 
-def test_silver_discovery_helpers_cover_missing_and_legacy_layouts(tmp_path: Path) -> None:
-    """Silver discovery should handle absent roots and both month directory layouts."""
+def test_silver_discovery_helpers_use_canonical_month_layout(tmp_path: Path) -> None:
+    """Silver discovery handles absent roots and canonical year/month partitions."""
 
     assert discover_symbols(str(tmp_path / "missing"), "perps_ohlcv", "deribit") == []
     assert discover_months(str(tmp_path / "missing"), "perps_ohlcv", "deribit", "BTC") == []
@@ -874,9 +874,9 @@ def test_silver_discovery_helpers_cover_missing_and_legacy_layouts(tmp_path: Pat
         / "timeframe=1m"
     )
     (root / "year=2026" / "month=2026-05").mkdir(parents=True)
-    (root / "month=2026-06").mkdir(parents=True)
+    (root.parent / "month=2026-06").mkdir(parents=True)
     assert discover_symbols(str(tmp_path), "perps_ohlcv", "deribit") == ["BTC"]
-    assert discover_months(str(tmp_path), "perps_ohlcv", "deribit", "BTC") == ["2026-05", "2026-06"]
+    assert discover_months(str(tmp_path), "perps_ohlcv", "deribit", "BTC") == ["2026-05"]
 
 
 def test_build_trade_observed_frame_filters_invalid_and_deduplicates() -> None:

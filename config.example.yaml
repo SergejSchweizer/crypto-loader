@@ -92,18 +92,6 @@ medallion-pipeline:
     enabled: true
     command: gold-build
     cli_args:
-      # Keep scheduled Gold builds limited to the canonical and extended history families.
-      - --exclude-dataset-id
-      - gold.history.extended_full.m1
-      - gold.live.extended.h1
-      - gold.live.extended.m1
-      - gold.live.extended.m30
-      - gold.live.extended.m5
-      - gold.live.full.h1
-      - gold.live.full.m1
-      - gold.live.full.m30
-      - gold.live.full.m5
-      - --manifest
       - --plot
       - --maxprocesses
       - "4"

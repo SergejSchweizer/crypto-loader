@@ -120,33 +120,6 @@ def test_inventory_tolerates_files_missing_selected_columns(tmp_path: Path) -> N
     assert spot.observed_days == 1
 
 
-def test_inventory_reports_legacy_perp_as_canonical_perps_ohlcv(tmp_path: Path) -> None:
-    """Legacy Silver dataset_type=perp remains visible as canonical perps_ohlcv work."""
-
-    silver = tmp_path / "silver"
-    parquet_path = (
-        silver
-        / "dataset_type=perp"
-        / "exchange=deribit"
-        / "symbol=BTC"
-        / "year=2026"
-        / "month=2026-01"
-        / "data.parquet"
-    )
-    _write_parquet(
-        parquet_path,
-        [{"open_time": datetime(2026, 1, 1), "symbol": "BTC", "close_price": 1.0}],
-    )
-
-    rows = build_dataset_inventory(bronze_root=tmp_path / "bronze", silver_root=silver, gold_root=tmp_path / "gold")
-    perps = next(row for row in rows if row.layer == "silver" and row.dataset == "perps_ohlcv")
-
-    assert perps.state == "legacy_artifact"
-    assert perps.physical_dataset == "perp"
-    assert perps.file_count == 1
-    assert perps.missing_days == 0
-
-
 def test_inventory_renders_stable_json_and_markdown(tmp_path: Path) -> None:
     """Rendered reports should be deterministic and include absent contracted datasets."""
 
@@ -168,11 +141,8 @@ def test_inventory_renders_stable_json_and_markdown(tmp_path: Path) -> None:
     assert '`{"expected_days":0' in markdown
     assert "`gold.history.full.m1`" in markdown
     assert "`gold.history.extended.m1`" in markdown
-    assert "`gold.history.extended.m5`" in markdown
-    assert "`gold.history.extended.m30`" in markdown
-    assert "`gold.history.extended.h1`" in markdown
-    assert "`gold.history.extended_full.m1`" in markdown
-    assert "`gold.live.full.m1`" in markdown
+    assert "gold.history.extended_full.m1" not in markdown
+    assert "gold.live.full.m1" not in markdown
     history_full = next(row for row in rows if row.layer == "gold" and row.dataset == "gold.history.full.m1")
     assert history_full.origin_repository == "crypto-loader"
 

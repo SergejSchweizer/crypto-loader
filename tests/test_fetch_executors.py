@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 import application.services.fetch_executors as fetch_executors
-from application.services.fetch_executors import run_with_optional_history_chunk, run_with_optional_timeout
+from application.services.fetch_executors import run_with_history_chunk, run_with_optional_timeout
 
 
 def test_run_with_optional_timeout_falls_back_when_process_start_eio(
@@ -208,34 +208,24 @@ def test_run_with_optional_timeout_returns_inline_result_without_process_timeout
     assert value == "done"
 
 
-def test_run_with_optional_history_chunk_retries_without_unsupported_callback() -> None:
-    """Retry legacy fetchers after they reject the optional chunk callback."""
-
+def test_run_with_history_chunk_does_not_retry_without_required_callback() -> None:
     calls: list[dict[str, object]] = []
 
     def _runner(_fn: object, **kwargs: object) -> str:
         calls.append(kwargs)
-        if "on_history_chunk" in kwargs:
-            raise TypeError("unexpected keyword argument 'on_history_chunk'")
-        return "done"
+        raise TypeError("unexpected keyword argument 'on_history_chunk'")
 
-    result = run_with_optional_history_chunk(
-        runner=_runner,
-        fn=lambda **_: "unused",
-        timeout_s=None,
-        heartbeat_s=60.0,
-        heartbeat=lambda _elapsed_s: None,
-        use_process_timeout=False,
-        kwargs={"on_history_chunk": lambda _rows: None, "symbol": "BTC"},
-    )
+    with pytest.raises(TypeError, match="on_history_chunk"):
+        run_with_history_chunk(
+            runner=_runner,
+            fn=lambda **_: "unused",
+            timeout_s=None,
+            heartbeat_s=60.0,
+            heartbeat=lambda _elapsed_s: None,
+            use_process_timeout=False,
+            kwargs={"on_history_chunk": lambda _rows: None, "symbol": "BTC"},
+        )
 
-    assert result == "done"
+    assert len(calls) == 1
     assert calls[0]["symbol"] == "BTC"
     assert "on_history_chunk" in calls[0]
-    assert calls[1] == {
-        "timeout_s": None,
-        "heartbeat_s": 60.0,
-        "heartbeat": calls[0]["heartbeat"],
-        "use_process_timeout": False,
-        "symbol": "BTC",
-    }

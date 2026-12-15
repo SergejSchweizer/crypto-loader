@@ -8,8 +8,8 @@ from datetime import datetime
 from application.schema import dataset_contract
 from application.services.fetch_range_planning import (
     build_missing_ranges_with_optional_head_gap,
-    day_windows_in_random_order,
-    ranges_in_random_order,
+    sorted_missing_ranges,
+    utc_day_windows,
 )
 from application.services.fetch_symbol_history import fetch_bootstrap_history_rows, fetch_bounded_daily_rows
 from application.services.gapfill_service import _last_closed_open_ms, _missing_ranges_ms
@@ -100,7 +100,7 @@ def fetch_symbol_open_interest(
         if start_open_ms > end_open_ms:
             return []
         fetched_rows: list[OpenInterestPoint] = []
-        for day_start_ms, day_end_ms in day_windows_in_random_order(start_open_ms, end_open_ms):
+        for day_start_ms, day_end_ms in utc_day_windows(start_open_ms, end_open_ms):
             fetched_rows.extend(
                 range_fetcher(
                     exchange=exchange,
@@ -162,8 +162,8 @@ def fetch_symbol_open_interest(
         return []
 
     fetched: list[OpenInterestPoint] = []
-    for start_open_ms, gap_end_ms in ranges_in_random_order(missing_ranges):
-        for day_start_ms, day_end_ms in day_windows_in_random_order(start_open_ms, gap_end_ms):
+    for start_open_ms, gap_end_ms in sorted_missing_ranges(missing_ranges):
+        for day_start_ms, day_end_ms in utc_day_windows(start_open_ms, gap_end_ms):
             fetched.extend(
                 range_fetcher(
                     exchange=exchange,

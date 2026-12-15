@@ -6,9 +6,9 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 
 from application.dto import LoaderStorageDTO, PersistOptionsDTO
-from application.services.storage_service import persist_loader_outputs, persist_loader_outputs_dto
+from application.services.storage_service import persist_loader_outputs_dto
 from ingestion.open_interest import OpenInterestPoint
-from ingestion.spot_ohlcv import Market, SpotCandle
+from ingestion.spot_ohlcv import SpotCandle
 
 
 def _sample_candle() -> SpotCandle:
@@ -38,39 +38,6 @@ def _sample_open_interest() -> OpenInterestPoint:
         open_interest=123.0,
         open_interest_value=456.0,
     )
-
-
-def test_persist_loader_outputs_writes_parquet_outputs() -> None:
-    candles: dict[Market, dict[str, dict[str, list[SpotCandle]]]] = {
-        "spot_ohlcv": {"deribit": {"BTCUSDT": [_sample_candle()]}}
-    }
-    open_interest: dict[Market, dict[str, dict[str, list[OpenInterestPoint]]]] = {
-        "perp": {"deribit": {"BTCUSDT": [_sample_open_interest()]}}
-    }
-    calls: dict[str, int] = {"spot_ohlcv": 0, "open_interest": 0}
-
-    def fake_save_spot_ohlcv_lake_fn(**kwargs: object) -> list[str]:
-        del kwargs
-        calls["spot_ohlcv"] += 1
-        return ["spot_ohlcv.parquet"]
-
-    def fake_save_open_interest_lake_fn(**kwargs: object) -> list[str]:
-        del kwargs
-        calls["open_interest"] += 1
-        return ["open_interest.parquet"]
-
-    result = persist_loader_outputs(
-        candles_for_storage=candles,
-        open_interest_for_storage=open_interest,
-        save_parquet_lake=True,
-        lake_root="lake/bronze",
-        open_interest_requested=True,
-        save_spot_ohlcv_lake_fn=fake_save_spot_ohlcv_lake_fn,
-        save_open_interest_lake_fn=fake_save_open_interest_lake_fn,
-    )
-
-    assert result["_parquet_files"] == ["spot_ohlcv.parquet", "open_interest.parquet"]
-    assert calls == {"spot_ohlcv": 1, "open_interest": 1}
 
 
 def test_persist_loader_outputs_dto_dispatches_all_requested_market_families() -> None:

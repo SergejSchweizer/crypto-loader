@@ -142,16 +142,16 @@ def test_build_iv_rv_feature_keeps_missing_iv_explicit(tmp_path: Path) -> None:
     )
 
     assert btc.columns == SILVER_IV_RV_FEATURE_COLUMNS
-    assert btc["iv_minus_rv_1h"].to_list() == [pytest.approx(59.99), pytest.approx(65.989)]
-    assert btc["iv_rv_ratio_1h"].to_list() == [pytest.approx(6000.0), pytest.approx(6000.0)]
+    assert "iv_minus_rv_1h" not in btc.columns
+    assert "iv_rv_ratio_1h" not in btc.columns
     assert btc["iv_rv_spread_30d_pct"].to_list() == [pytest.approx(15.0), pytest.approx(18.0)]
     assert btc["iv_rv_ratio_30d"].to_list() == [pytest.approx(60.0 / 45.0), pytest.approx(66.0 / 48.0)]
     assert btc["iv_available"].to_list() == [True, True]
     assert btc["rv_available"].to_list() == [True, True]
     assert sol.columns == SILVER_IV_RV_FEATURE_COLUMNS
     assert sol["symbol"].to_list() == ["SOL"]
-    assert sol["iv_minus_rv_1h"].to_list() == [None]
-    assert sol["iv_rv_ratio_1h"].to_list() == [None]
+    assert "iv_minus_rv_1h" not in sol.columns
+    assert "iv_rv_ratio_1h" not in sol.columns
     assert sol["iv_rv_spread_30d_pct"].to_list() == [None]
     assert sol["iv_rv_ratio_30d"].to_list() == [None]
     assert sol["iv_available"].to_list() == [False]
@@ -442,5 +442,5 @@ def test_build_iv_rv_feature_ratio_30d_is_none_when_rv_30d_annualized_is_zero(tm
 
     assert eth["iv_rv_spread_30d_pct"].to_list() == [pytest.approx(50.0)]
     assert eth["iv_rv_ratio_30d"].to_list() == [None]
-    assert eth["iv_rv_ratio_1h"].to_list() == [None]
-    assert eth["iv_rv_ratio_1d"].to_list() == [None]
+    assert "iv_rv_ratio_1h" not in eth.columns
+    assert "iv_rv_ratio_1d" not in eth.columns

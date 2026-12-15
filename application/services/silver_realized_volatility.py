@@ -293,14 +293,8 @@ def build_realized_volatility_1m_feature_for_symbol(
         exchange=exchange,
         symbol=normalized_symbol,
         timeframe=timeframe,
-    ) or _matching_symbol_dirs(
-        silver_root=silver_root,
-        dataset_type="perp",
-        exchange=exchange,
-        symbol=normalized_symbol,
-        timeframe=timeframe,
     )
-    # QC-03: the legacy canonical rv_* columns use one source for the whole symbol.
+    # Canonical rv_* columns use one source for the whole symbol.
     # Perpetuals are preferred when available because IV/RV comparisons in this
     # repository are derivatives-regime features. If no perpetual input exists, spot
     # is the explicit canonical fallback. The builder never switches source row by

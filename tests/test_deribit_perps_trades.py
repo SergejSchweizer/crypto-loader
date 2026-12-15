@@ -6,7 +6,7 @@ from typing import Any, cast
 
 import pytest
 
-from ingestion.exchanges import deribit_perps_trades, deribit_trades
+from ingestion.exchanges import deribit_perps_trades
 from ingestion.http_client import HttpClientError
 
 
@@ -59,69 +59,6 @@ def test_fetch_perps_trades_range_page_size_env_override(monkeypatch) -> None:  
 
     assert len(rows) == 1
     assert counts == [7]
-
-
-def test_fetch_perps_trades_range_uses_legacy_page_size_env(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    counts: list[int] = []
-
-    def _fake_get_json(url: str, params: dict[str, object]) -> dict[str, object]:
-        del url
-        counts.append(int(cast(Any, params["count"])))
-        return {
-            "result": {
-                "trades": [{"timestamp": int(cast(Any, params["start_timestamp"])), "trade_id": "id-1"}],
-                "has_more": False,
-            }
-        }
-
-    monkeypatch.setenv("DEPTH_DERIBIT_TRADES_PAGE_SIZE", "9")
-    monkeypatch.setattr(deribit_perps_trades, "get_json", _fake_get_json)
-    rows = deribit_perps_trades.fetch_perps_trades_range(
-        symbol="BTC-PERPETUAL",
-        market="perp",
-        start_open_ms=1_700_000_000_000,
-        end_open_ms=1_700_000_100_000,
-    )
-
-    assert len(rows) == 1
-    assert counts == [9]
-
-
-def test_legacy_deribit_trades_aliases_delegate_to_perps_trades(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    captured_range: dict[str, object] = {}
-    captured_all: dict[str, object] = {}
-
-    def _fake_range(**kwargs: object) -> list[dict[str, object]]:
-        captured_range.update(kwargs)
-        return [{"timestamp": 1, "trade_id": "range"}]
-
-    def _fake_all(**kwargs: object) -> list[dict[str, object]]:
-        captured_all.update(kwargs)
-        return [{"timestamp": 2, "trade_id": "all"}]
-
-    monkeypatch.setattr(deribit_trades, "fetch_perps_trades_range", _fake_range)
-    monkeypatch.setattr(deribit_trades, "fetch_perps_trades_all", _fake_all)
-
-    range_rows = deribit_trades.fetch_trades_range(
-        symbol="BTC-PERPETUAL",
-        market="perp",
-        start_open_ms=1,
-        end_open_ms=2,
-        count=3,
-    )
-    all_rows = deribit_trades.fetch_trades_all(symbol="BTC-PERPETUAL", market="perp")
-
-    assert deribit_trades.DERIBIT_TRADES_DEFAULT_PAGE_SIZE == deribit_perps_trades.DERIBIT_PERP_TRADES_DEFAULT_PAGE_SIZE
-    assert range_rows == [{"timestamp": 1, "trade_id": "range"}]
-    assert captured_range == {
-        "symbol": "BTC-PERPETUAL",
-        "market": "perp",
-        "start_open_ms": 1,
-        "end_open_ms": 2,
-        "count": 3,
-    }
-    assert all_rows == [{"timestamp": 2, "trade_id": "all"}]
-    assert captured_all == {"symbol": "BTC-PERPETUAL", "market": "perp", "on_page": None}
 
 
 def test_fetch_perps_trades_range_stops_when_has_more_false(monkeypatch) -> None:  # type: ignore[no-untyped-def]

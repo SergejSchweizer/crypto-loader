@@ -38,7 +38,7 @@ repos:
         pass_filenames: false
       - id: readme-inventory
         name: readme-inventory
-        entry: uv run python scripts/validate_readme_inventory.py
+        entry: uv run python scripts/validate_gold_catalog.py
         language: system
         pass_filenames: false
       - id: conventional-commit

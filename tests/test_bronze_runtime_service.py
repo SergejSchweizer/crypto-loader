@@ -8,6 +8,8 @@ import logging
 from datetime import UTC, datetime
 from pathlib import Path
 
+import pytest
+
 from application.datasets import DatasetTask
 from application.dto import BronzeFetchPlanDTO
 from application.services import bronze_runtime_service as runtime
@@ -226,14 +228,11 @@ def test_bronze_checkpoint_key_maps_include_volatility_tasks() -> None:
     assert key_maps.volatility_index_data[("deribit", "BTC", "1m")] == "deribit|volatility_index_data|perp|BTC|1m|perp"
 
 
-def test_checkpoint_key_for_task_falls_back_to_legacy_tuple_keys() -> None:
+def test_checkpoint_key_for_task_rejects_tasks_outside_the_plan() -> None:
     key_maps = runtime.bronze_checkpoint_key_maps(_registry_plan())
 
-    assert (
-        runtime.checkpoint_key_for_task("candle", ("deribit", "spot_ohlcv", "BTC", "1m"), key_maps)
-        == "deribit|spot_ohlcv|spot_ohlcv|BTC|1m|spot_ohlcv"
-    )
-    assert runtime.checkpoint_key_for_task("open_interest", ("deribit", "ETH", "1m"), key_maps) == "deribit|ETH|1m"
+    with pytest.raises(KeyError):
+        runtime.checkpoint_key_for_task("open_interest", ("deribit", "ETH", "1m"), key_maps)
 
 
 def test_checkpoint_task_keys_and_completion_use_dataset_maps() -> None:
@@ -281,37 +280,6 @@ def test_apply_checkpoint_filter_with_key_maps_drops_registry_completed_tasks() 
     assert pending.open_interest_tasks == [("deribit", "BTC", "1m")]
     assert pending.funding_tasks == [("deribit", "BTC", "1m")]
     assert pending.trade_tasks == []
-
-
-def test_hydrate_checkpoint_aliases_adds_registry_keys_for_legacy_completed_keys() -> None:
-    plan = _registry_plan()
-    candle_map, open_interest_map, funding_map, trade_map = runtime.dataset_task_key_maps(plan)
-    completed = {
-        "candle": {"deribit|spot_ohlcv|BTC|1m"},
-        "open_interest": {"deribit|BTC|1m"},
-        "funding": {"deribit|BTC|1m"},
-        "volatility_index_data": {"deribit|BTC|1m"},
-        "trade": {"deribit|perp|BTC"},
-    }
-
-    runtime.hydrate_checkpoint_aliases(
-        completed=completed,
-        candle_tasks=plan.candle_tasks,
-        open_interest_tasks=plan.open_interest_tasks,
-        funding_tasks=plan.funding_tasks,
-        volatility_index_data_tasks=plan.volatility_index_data_tasks,
-        trade_tasks=plan.trade_tasks,
-        candle_key_map=candle_map,
-        open_interest_key_map=open_interest_map,
-        funding_key_map=funding_map,
-        volatility_key_map={("deribit", "BTC", "1m"): "deribit|volatility_index_data|perp|BTC|1m|perp"},
-        trade_key_map=trade_map,
-    )
-
-    assert "deribit|spot_ohlcv|spot_ohlcv|BTC|1m|spot_ohlcv" in completed["candle"]
-    assert "deribit|open_interest|perp|BTC|1m|perp" in completed["open_interest"]
-    assert "deribit|funding|perp|BTC|1m|perp" in completed["funding"]
-    assert "deribit|perps_trades|perp|BTC|tick|perp" in completed["trade"]
 
 
 def test_apply_checkpoint_filter_drops_completed_tasks() -> None:

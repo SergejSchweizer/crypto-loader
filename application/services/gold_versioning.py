@@ -49,17 +49,10 @@ def latest_manifest_for_dataset(
     dataset_base = gold_root / f"dataset_id={dataset_id}"
     if not dataset_base.exists():
         return None
-    legacy_symbol_root = dataset_base / f"exchange={exchange}" / f"symbol={symbol}"
     latest_payload: dict[str, object] | None = None
     latest_mtime = -1.0
-    candidate_paths = list(dataset_base.glob(f"exchange={exchange}/symbol={symbol}/version=*/build_id=*/manifest.json"))
-    candidate_paths.extend(
-        dataset_base.glob(
-            f"dataset_type=gold_symbol_dataset/feature_set_version=*/exchange={exchange}/symbol={symbol}/*.json"
-        )
-    )
-    candidate_paths.extend(
-        legacy_symbol_root.glob("dataset_type=gold_symbol_dataset/feature_set_version=*/exchange=*/symbol=*/*.json")
+    candidate_paths = dataset_base.glob(
+        f"dataset_type=gold_symbol_dataset/feature_set_version=*/exchange={exchange}/symbol={symbol}/*.json"
     )
     for path in candidate_paths:
         try:
@@ -175,14 +168,7 @@ def contract_bump_level(
 
     prev_contract = previous.get("contract_signature")
     if not isinstance(prev_contract, dict):
-        # Backward-compatible fallback for older manifests without an explicit contract signature.
-        source_silver_datasets = previous.get("source_silver_datasets")
-        source_dataset_keys = sorted(source_silver_datasets.keys()) if isinstance(source_silver_datasets, dict) else []
-        prev_contract = {
-            "columns": previous.get("columns"),
-            "join_policy": "full_outer_coalesce",
-            "source_dataset_keys": source_dataset_keys,
-        }
+        return "major", "missing_contract_signature"
     prev_contract_map = dict(prev_contract)
 
     prev_columns = prev_contract_map.get("columns")

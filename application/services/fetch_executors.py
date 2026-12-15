@@ -119,7 +119,7 @@ def run_with_optional_timeout[TResult](
         result_queue.join_thread()
 
 
-def run_with_optional_history_chunk[TResult](
+def run_with_history_chunk[TResult](
     *,
     runner: Callable[..., TResult],
     fn: Callable[..., TResult],
@@ -129,27 +129,13 @@ def run_with_optional_history_chunk[TResult](
     use_process_timeout: bool,
     kwargs: dict[str, object],
 ) -> TResult:
-    """Run one fetcher with optional `on_history_chunk` fallback compatibility."""
+    """Run a fetcher with the required history-chunk callback contract."""
 
-    try:
-        return runner(
-            fn,
-            timeout_s=timeout_s,
-            heartbeat_s=heartbeat_s,
-            heartbeat=heartbeat,
-            use_process_timeout=use_process_timeout,
-            **kwargs,
-        )
-    except TypeError as exc:
-        if "on_history_chunk" not in str(exc):
-            raise
-        retry_kwargs = dict(kwargs)
-        retry_kwargs.pop("on_history_chunk", None)
-        return runner(
-            fn,
-            timeout_s=timeout_s,
-            heartbeat_s=heartbeat_s,
-            heartbeat=heartbeat,
-            use_process_timeout=use_process_timeout,
-            **retry_kwargs,
-        )
+    return runner(
+        fn,
+        timeout_s=timeout_s,
+        heartbeat_s=heartbeat_s,
+        heartbeat=heartbeat,
+        use_process_timeout=use_process_timeout,
+        **kwargs,
+    )

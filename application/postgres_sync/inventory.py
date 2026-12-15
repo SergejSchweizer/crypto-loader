@@ -71,9 +71,6 @@ def _lineage_from_manifest(payload: dict[str, object]) -> GoldLineage:
 
 def _manifest_version(payload: dict[str, object]) -> str:
     value = payload.get("dataset_version")
-    if not isinstance(value, str):
-        # Legacy sidecars store the same semantic value in feature_set_version.
-        value = payload.get("feature_set_version")
     if not isinstance(value, str) or not value:
         raise ValueError("Gold manifest missing dataset_version")
     parse_semver(value)
@@ -81,10 +78,9 @@ def _manifest_version(payload: dict[str, object]) -> str:
 
 
 def _manifest_fingerprint(payload: dict[str, object]) -> str:
-    for key in ("input_fingerprint", "source_data_hash"):
-        value = payload.get(key)
-        if isinstance(value, str) and value:
-            return value
+    value = payload.get("input_fingerprint")
+    if isinstance(value, str) and value:
+        return value
     raise ValueError("Gold manifest missing source fingerprint")
 
 
@@ -160,9 +156,7 @@ def _candidate_manifests(gold_root: Path, dataset_id: str) -> Iterable[Path]:
     dataset_root = gold_root / f"dataset_id={dataset_id}"
     if not dataset_root.is_dir():
         return ()
-    modern = dataset_root.glob("dataset_type=gold_symbol_dataset/feature_set_version=*/exchange=*/symbol=*/*.json")
-    legacy = dataset_root.glob("exchange=*/symbol=*/version=*/build_id=*/manifest.json")
-    return (*modern, *legacy)
+    return dataset_root.glob("dataset_type=gold_symbol_dataset/feature_set_version=*/exchange=*/symbol=*/*.json")
 
 
 def _publication_result_payload(path: Path) -> dict[str, object]:

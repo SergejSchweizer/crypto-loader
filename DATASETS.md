@@ -30,45 +30,21 @@ current Lake until it is built.
 - Optional source families have stable typed nullable columns when the optional artifact is absent.
 - `gold.history.full.m1` is the canonical historical market table built only from
   crypto-loader-owned Silver sources.
-- `gold.history.extended.m1` and `gold.history.extended_full.m1` are the same canonical table plus historical-prediction
-  features from this repository.
-- `gold.history.full.m5`, `gold.history.full.m30`, and `gold.history.full.h1`
-  are deterministic bucket-start resamples of `gold.history.full.m1`.
-- `gold.history.extended.m5`, `gold.history.extended.m30`, and `gold.history.extended.h1`
-  are deterministic bucket-start resamples of `gold.history.extended.m1`.
-- The supported Gold build surface contains only the History-Full, Extended-History, Live-Full,
-  and Live-Extended families listed in the contract inventory; other legacy `gold.market.*`,
-  `gold.hybrid.*`, and narrow live contracts remain in the executable registry for compatibility
-  but are not supported `gold-build` choices.
-- Gold dataset IDs are standalone contracts. Canonical datasets use the finest trusted grain for
-  their family, and any independently materialized extension gets its own dataset ID.
+- `gold.history.extended.m1` is the canonical table plus historical-prediction features from this repository.
+- The supported Gold build surface contains only the History-Full and Extended-History families
+  listed in the contract inventory.
+- Both supported datasets retain the source's native one-minute timeline.
 - Gold manifests record the dataset version, feature-set hash, source-data hash, Git commit, source
   lineage, coverage, and build metadata.
 - The latest three versions are retained per dataset/exchange/symbol lineage.
-- History Gold IDs use `crypto-loader` as origin. Live Gold IDs use `crypto-live-loader`
-  as origin because their required Silver inputs are produced by the live-loader pipeline.
+- Gold history IDs use `crypto-loader` as origin.
 
 ## Contract inventory
 
-| Dataset ID | Purpose | Required sources | Optional sources | Physical status in 2026-07-21 inventory |
+| Dataset ID | Purpose | Required sources | Optional sources | Physical status |
 |---|---|---|---|---|
 | `gold.history.full.m1` | Canonical historical table restricted to history-derived market features. | `spot_ohlcv`, `perps_ohlcv`, `funding_1m_feature`, `open_interest_1m_feature`, `perps_trades_1m_feature`, `options_trades_1m_feature` | None | Materialized |
-| `gold.history.full.m5` | Five-minute resample of the canonical historical market table. | Derived from `gold.history.full.m1` | None | Contracted, not materialized |
-| `gold.history.full.m30` | Thirty-minute resample of the canonical historical market table. | Derived from `gold.history.full.m1` | None | Contracted, not materialized |
-| `gold.history.full.h1` | One-hour resample of the canonical historical market table. | Derived from `gold.history.full.m1` | None | Contracted, not materialized |
 | `gold.history.extended.m1` | Canonical history-full table plus historical-prediction features. | `spot_ohlcv`, `perps_ohlcv`, `funding_1m_feature`, `open_interest_1m_feature`, `perps_trades_1m_feature`, `options_trades_1m_feature`, `historical_prediction_1m_feature` | None | Contracted, not materialized |
-| `gold.history.extended.m5` | Five-minute resample of the extended historical market table. | Derived from `gold.history.extended.m1` | None | Contracted, not materialized |
-| `gold.history.extended.m30` | Thirty-minute resample of the extended historical market table. | Derived from `gold.history.extended.m1` | None | Contracted, not materialized |
-| `gold.history.extended.h1` | One-hour resample of the extended historical market table. | Derived from `gold.history.extended.m1` | None | Contracted, not materialized |
-| `gold.history.extended_full.m1` | Canonical history-full table plus historical-prediction features. | `spot_ohlcv`, `perps_ohlcv`, `funding_1m_feature`, `open_interest_1m_feature`, `perps_trades_1m_feature`, `options_trades_1m_feature`, `historical_prediction_1m_feature` | None | Contracted, not materialized |
-| `gold.live.full.m1` | Canonical live-loader snapshot table for model-ready live features. | `volatility_index_snapshot_1m_observed`, `index_price_snapshot_1m_observed`, `futures_summary_snapshot_1m_observed`, `options_ticker_snapshot_1m_observed`, `options_instrument_ticker_snapshot_1m_observed`, `perps_l2_snapshot_1m_observed`, `options_l2_snapshot_1m_observed`, `recent_trade_snapshot_1m_observed`, `instrument_metadata_snapshot_daily_observed`, `futures_instrument_metadata_snapshot_daily_observed` | None | Contracted, not materialized |
-| `gold.live.full.m5` | Five-minute resample of the canonical live snapshot table. | Derived from `gold.live.full.m1` | None | Contracted, not materialized |
-| `gold.live.full.m30` | Thirty-minute resample of the canonical live snapshot table. | Derived from `gold.live.full.m1` | None | Contracted, not materialized |
-| `gold.live.full.h1` | One-hour resample of the canonical live snapshot table. | Derived from `gold.live.full.m1` | None | Contracted, not materialized |
-| `gold.live.extended.m1` | Live full snapshot table plus deterministic live-derived features. | Same as `gold.live.full.m1` | None | Contracted, not materialized |
-| `gold.live.extended.m5` | Five-minute resample of the live-extended live table. | Derived from `gold.live.extended.m1` | None | Contracted, not materialized |
-| `gold.live.extended.m30` | Thirty-minute resample of the live-extended live table. | Derived from `gold.live.extended.m1` | None | Contracted, not materialized |
-| `gold.live.extended.h1` | One-hour resample of the live-extended live table. | Derived from `gold.live.extended.m1` | None | Contracted, not materialized |
 
 The status column is a dated snapshot, not a runtime guarantee. Regenerate
 `docs/dataset_inventory.md` after Lake rebuilds.
@@ -88,15 +64,6 @@ dataset. Definitions for every feature are in [Feature dictionary](#feature-dict
 - Deliberately excluded: IV/RV, volatility-index, L2, live-snapshot, strategy, target, and label
   columns.
 
-### gold.history.extended_full.m1
-
-- Origin: `crypto-loader`.
-- Alignment: same union-minute grid as `gold.history.full.m1`; historical-prediction
-  features remain nullable when the source family is unavailable.
-- Feature groups: **Keys**, **Spot OHLCV**, **Perpetual OHLCV**, **Funding state**,
-  **Open-interest state**, **Perpetual trade aggregates**, **Option trade aggregates**,
-  **Historical-prediction features**.
-
 ### gold.history.extended.m1
 
 - Origin: `crypto-loader`.
@@ -105,71 +72,6 @@ dataset. Definitions for every feature are in [Feature dictionary](#feature-dict
 - Feature groups: **Keys**, **Spot OHLCV**, **Perpetual OHLCV**, **Funding state**,
   **Open-interest state**, **Perpetual trade aggregates**, **Option trade aggregates**,
   **Historical-prediction features**.
-
-### gold.history.full.m5 / gold.history.full.m30 / gold.history.full.h1
-
-- Origin: `crypto-loader`.
-- Alignment: deterministic bucket-start resample of `gold.history.full.m1` using 5m, 30m, or
-  1h buckets.
-- Feature groups: same closed schema as `gold.history.full.m1`.
-- Aggregation rule: OHLC fields use first/high/low/last semantics, additive fields are summed,
-  minute-end state fields keep the last non-null observation in each bucket, and trade-volume shares
-  are recomputed from the resampled bucket totals.
-
-### gold.history.extended.m5 / gold.history.extended.m30 / gold.history.extended.h1
-
-- Origin: `crypto-loader`.
-- Alignment: deterministic bucket-start resample of `gold.history.extended.m1` using 5m, 30m, or
-  1h buckets.
-- Feature groups: same closed schema as `gold.history.extended.m1`.
-- Aggregation rule: same as `gold.history.full.m5 / gold.history.full.m30 / gold.history.full.h1`.
-
-### gold.live.full.m1
-
-- Origin: `crypto-live-loader`.
-- Alignment: union of live-loader minute and daily snapshot timestamps; source gaps remain null
-  unless the upstream Silver contract explicitly defines a carried-forward state.
-- Feature groups: **Keys**, **Volatility state**, **Index-price state**, **Futures summary state**,
-  **Options-ticker snapshots**, **Perpetual L2 snapshots**, **Options L2 snapshots**,
-  **Recent-trade snapshot keys**, **Instrument metadata snapshot keys**.
-- Deliberately excluded: historical-prediction, target, label, and history-only trade aggregates.
-
-### gold.live.extended.m1
-
-- Origin: `crypto-live-loader`.
-- Construction: built directly from the live snapshot Silver sources; it does not depend on a
-  materialized `gold.live.full.m1` artifact.
-- Alignment: same live-full minute grid as `gold.live.full.m1`.
-- Feature groups: **Keys**, **Volatility state**, **Index-price state**, **Futures summary state**,
-  **Options-ticker snapshots**, **Perpetual L2 snapshots**, **Options L2 snapshots**,
-  **Recent-trade snapshot keys**, **Instrument metadata snapshot keys**, plus deterministic
-  live-derived momentum, spread, and liquidity summary features.
-- Deliberately excluded: historical-prediction, target, and label columns.
-
-### gold.live.full.m5 / gold.live.full.m30 / gold.live.full.h1
-
-- Origin: `crypto-live-loader`.
-- Alignment: deterministic bucket-start resample of `gold.live.full.m1` using 5m, 30m, or 1h
-  buckets.
-- Feature groups: same closed schema as `gold.live.full.m1`.
-- Aggregation rule: OHLC fields use first/high/low/last semantics, additive fields are summed,
-  and minute-end state fields keep the last non-null observation in each bucket.
-
-### gold.live.extended.m5 / gold.live.extended.m30 / gold.live.extended.h1
-
-- Origin: `crypto-live-loader`.
-- Alignment: deterministic bucket-start resample of `gold.live.extended.m1` using 5m, 30m, or
-  1h buckets.
-- Feature groups: same closed schema as `gold.live.extended.m1`.
-- Aggregation rule: same as `gold.live.full.m5 / gold.live.full.m30 / gold.live.full.h1`.
-
-### Build dependency order
-
-- Minute datasets are the source contracts: `gold.history.full.m1`,
-  `gold.history.extended.m1`, `gold.live.full.m1`, and `gold.live.extended.m1`.
-- Coarser datasets are deterministic resamples of their matching minute source.
-- A multi-dataset Gold build completes each source dataset before scheduling its derived
-  timeframes; symbols remain parallel within a dataset, bounded by `--maxprocesses`.
 
 ## Feature dictionary
 
@@ -219,7 +121,7 @@ dataset. Definitions for every feature are in [Feature dictionary](#feature-dict
 
 | Feature | Description |
 |---|---|
-| `open_interest_open_interest` | Open-interest value aligned to the minute; repeated naming is the stable Gold compatibility column. |
+| `open_interest_open_interest` | Open-interest value aligned to the minute. |
 | `open_interest_is_observed` | True when open interest was directly observed in this minute. |
 | `open_interest_is_ffill` | True when open interest was carried from an earlier observation. |
 | `minutes_since_open_interest_observation` | Whole minutes since the last direct open-interest observation. |
@@ -354,14 +256,10 @@ Raw `rv_*` values are non-annualized `sqrt(sum(log_return^2))`. Their
 | Feature | Description |
 |---|---|
 | `canonical_rv_source` | RV source identity inherited from the realized-volatility dataset. |
-| `iv_minus_rv_1h` | Deprecated compatibility spread mixing annualized IV percentage points with non-annualized 1-hour RV. |
-| `iv_minus_rv_1d` | Deprecated compatibility spread mixing annualized IV percentage points with non-annualized 1-day RV. |
-| `iv_rv_ratio_1h` | Deprecated mixed-unit compatibility ratio for 1-hour RV. |
-| `iv_rv_ratio_1d` | Deprecated mixed-unit compatibility ratio for 1-day RV. |
 | `iv_rv_spread_30d_pct` | Unit- and horizon-matched `iv_30d_annualized_pct - rv_30d_annualized_pct`. |
 | `iv_rv_ratio_30d` | Unit- and horizon-matched IV/RV ratio; null when RV is non-positive. |
-| `iv_rv_zscore_1d` | Trailing one-day z-score of the legacy IV-minus-RV spread, retained for compatibility. |
-| `iv_rv_percentile_30d` | Closed trailing 30-day percentile of the legacy IV-minus-RV spread. |
+| `iv_rv_zscore_1d` | Trailing one-day z-score of the unit- and horizon-matched IV/RV spread. |
+| `iv_rv_percentile_30d` | Closed trailing 30-day percentile of the unit- and horizon-matched IV/RV spread. |
 | `minutes_since_iv_observation` | Whole minutes since the IV observation. |
 | `minutes_since_rv_observation` | Whole minutes since the RV observation. |
 | `iv_available` | True when an IV observation is available. |
@@ -487,46 +385,12 @@ All strategy fields are current/trailing features. They are not targets or label
 | `strategy_cost_turnover_notional_15m` | Trailing 15-minute sum of turnover notional. |
 | `strategy_cost_spot_perp_spread` | `perp_close_price / spot_ohlcv_close_price - 1`. |
 
-### Prediction targets
-
-Each target is emitted for `1h`, `4h`, and `1d`. Incomplete future windows remain null. The cost
-adjustment subtracts 2 bps plus the absolute current funding rate prorated by horizon minutes over
-480 minutes. The regime-shift threshold is an absolute IV/RV z-score change of at least 1.0.
-
-| Feature pattern | Concrete features | Description |
-|---|---|---|
-| `target_forward_return_<h>` | `target_forward_return_1h`, `target_forward_return_4h`, `target_forward_return_1d` | Forward log return from current perpetual close to the horizon close. |
-| `target_forward_drawdown_<h>` | `target_forward_drawdown_1h`, `target_forward_drawdown_4h`, `target_forward_drawdown_1d` | Minimum future-window perpetual close divided by current close minus one. |
-| `target_cost_adjusted_return_<h>` | `target_cost_adjusted_return_1h`, `target_cost_adjusted_return_4h`, `target_cost_adjusted_return_1d` | Forward return net of fixed transaction cost and prorated funding cost. |
-| `target_future_rv_<h>` | `target_future_rv_1h`, `target_future_rv_4h`, `target_future_rv_1d` | Realized-volatility feature observed at the future horizon. |
-| `target_future_iv_spread_change_<h>` | `target_future_iv_spread_change_1h`, `target_future_iv_spread_change_4h`, `target_future_iv_spread_change_1d` | Future IV/RV spread minus current spread. |
-| `label_regime_shift_<h>` | `label_regime_shift_1h`, `label_regime_shift_4h`, `label_regime_shift_1d` | True when the absolute future/current IV/RV z-score difference reaches the configured threshold. |
-
-### External L2 passthrough
-
-| Feature pattern | Description |
-|---|---|
-| `l2_<source_column>` | Every non-key column from the selected external `gold.l2.micro.m1` artifact, renamed with the `l2_` prefix. The exact expanded schema is written to the build manifest. |
-
-## Non-contract physical Gold artifacts
-
-The generated physical inventory can also contain live-origin artifacts that are not members of
-`GOLD_DATASET_CONTRACTS`. They are upstream or compatibility products, not valid `gold-build
---dataset-id` values.
-
-| Physical artifact | Purpose |
-|---|---|
-| `index_price_m1_features` | Live-loader minute index-price aggregate used upstream of canonical index features. |
-| `instrument_metadata_daily_summary` | Daily live-loader instrument metadata summary. |
-| `l2_m1_features` | External L2 Gold feature artifact consumed by the hybrid passthrough contract. |
-| `option_surface_m1` | Live-loader option-surface artifact used upstream of canonical option-surface features. |
-
 ## Build and validation
 
 Build all supported Gold contracts:
 
 ```bash
-uv run python main.py gold-build --manifest --plot --maxprocesses 4 --no-json-output
+uv run python main.py gold-build --plot --maxprocesses 4 --no-json-output
 ```
 
 Build one contract:
@@ -534,7 +398,6 @@ Build one contract:
 ```bash
 uv run python main.py gold-build \
   --dataset-id gold.history.full.m1 \
-  --manifest \
   --plot \
   --maxprocesses 4 \
   --no-json-output
@@ -543,8 +406,7 @@ uv run python main.py gold-build \
 Validate this catalog against the typed registry and generated inventory policy:
 
 ```bash
-uv run python scripts/validate_readme_inventory.py
+uv run python scripts/validate_gold_catalog.py
 ```
 
-The script name remains unchanged for command compatibility, but its canonical input is now
-`DATASETS.md`.
+The validator reads the authoritative catalog from `DATASETS.md`.

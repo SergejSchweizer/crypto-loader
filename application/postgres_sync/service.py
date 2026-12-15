@@ -278,7 +278,7 @@ def synchronize_gold_root(
     clock: Clock = _utc_now,
     max_parallel_lineages: int = _MAX_PARALLEL_LINEAGES,
 ) -> GoldSyncResult:
-    """Discover and reconcile either declared-run or backward-compatible current Gold."""
+    """Discover and reconcile current Gold, optionally restricted to a declared run."""
 
     snapshots = (
         discover_current_gold_lineages(gold_root)

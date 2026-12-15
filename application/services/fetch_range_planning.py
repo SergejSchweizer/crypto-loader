@@ -8,16 +8,14 @@ from datetime import UTC, date, datetime, timedelta
 TRADE_BOUNDARY_TOLERANCE_MS = 60_000
 
 
-def ranges_in_random_order(ranges: list[tuple[int, int]]) -> list[tuple[int, int]]:
+def sorted_missing_ranges(ranges: list[tuple[int, int]]) -> list[tuple[int, int]]:
     """Return missing time ranges in deterministic ascending order.
 
     Args:
         ranges: Inclusive millisecond ranges to schedule.
 
     Returns:
-        Ranges sorted by start and end timestamp. The historical function name
-        is preserved because callers still rely on chronological execution for
-        restart-safe persistence.
+        Ranges sorted by start and end timestamp for restart-safe persistence.
     """
 
     return sorted(ranges)
@@ -52,7 +50,7 @@ def split_range_into_utc_days(start_open_ms: int, end_open_ms: int) -> list[tupl
     return windows
 
 
-def day_windows_in_random_order(start_open_ms: int, end_open_ms: int) -> list[tuple[int, int]]:
+def utc_day_windows(start_open_ms: int, end_open_ms: int) -> list[tuple[int, int]]:
     """Split range into UTC day windows and return deterministic chronological order.
 
     Args:
@@ -60,8 +58,7 @@ def day_windows_in_random_order(start_open_ms: int, end_open_ms: int) -> list[tu
         end_open_ms: Inclusive range end in epoch milliseconds.
 
     Returns:
-        Sorted UTC day windows. The historical name is preserved for
-        compatibility with existing fetch orchestration code.
+        Sorted UTC day windows.
     """
 
     return sorted(split_range_into_utc_days(start_open_ms, end_open_ms))

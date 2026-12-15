@@ -12,7 +12,7 @@ from application.services.fetch_range_planning import (
     day_start_ms,
     missing_trade_day_ranges,
     missing_trade_minute_ranges,
-    ranges_in_random_order,
+    sorted_missing_ranges,
 )
 from application.services.fetch_trade_windows import (
     dedupe_sort_trade_rows,
@@ -384,7 +384,7 @@ def fetch_symbol_trades(
     gap_rows: list[TradeTick | OptionTradeTick] = []
     gap_failed_windows: list[str] = []
     window_plan: list[tuple[int, int]] = []
-    for start_open_ms, gap_end_ms in ranges_in_random_order(missing_ranges):
+    for start_open_ms, gap_end_ms in sorted_missing_ranges(missing_ranges):
         window_plan.extend(
             trade_windows_in_random_order(
                 start_open_ms,

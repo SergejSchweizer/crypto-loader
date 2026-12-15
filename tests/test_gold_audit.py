@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from pathlib import Path
 
 import pytest
 
@@ -33,19 +32,17 @@ def test_time_span_coverage_reports_minute_span_and_gaps() -> None:
     assert coverage_ratio == pytest.approx(2 / 3)
 
 
-def test_source_dataset_summary_includes_symbols_and_l2_artifact() -> None:
-    """Gold source summaries should preserve legacy manifest keys and L2 artifact names."""
+def test_source_dataset_summary_includes_symbols_and_rows() -> None:
+    """Gold source summaries should report observed symbols and row counts."""
 
     raw_by_dataset = {
         "spot_ohlcv": pl.DataFrame({"symbol": ["BTC", "BTC"], "open_time": [1, 2]}),
-        "gold_l2_m1": pl.DataFrame({"symbol": ["BTC"], "l2_coverage_ratio": [1.0]}),
     }
 
-    summary = source_dataset_summary(pl, raw_by_dataset, Path("BTC_L2_hash.parquet"))
+    summary = source_dataset_summary(pl, raw_by_dataset)
 
     assert summary["spot_ohlcv_1m"]["source_symbols"] == ["BTC"]
     assert summary["spot_ohlcv_1m"]["rows"] == 2
-    assert summary["gold_l2_m1"]["source_artifact"] == "BTC_L2_hash.parquet"
 
 
 def test_missing_value_audit_counts_by_column_and_total() -> None:

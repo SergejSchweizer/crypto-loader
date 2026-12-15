@@ -26,7 +26,7 @@ from application.services.silver_partition_manifest import (
 # context so the rolling z-score and percentile are not reset by monthly storage
 # partition boundaries.
 _REQUIRED_LOOKBACK_DAYS = 30
-_IV_RV_FEATURE_CONTRACT_VERSION = "silver-iv-rv-feature/v1"
+_IV_RV_FEATURE_CONTRACT_VERSION = "silver-iv-rv-feature/v2"
 
 
 class SilverReportFactory(Protocol):
@@ -389,22 +389,6 @@ def build_iv_rv_1m_feature_for_symbol(
             )
             .with_columns(
                 [
-                    # Deprecated (QC-01): mixes annualized IV percentage points with
-                    # non-annualized, sub-30-day RV; kept unchanged for backward
-                    # compatibility with existing persisted artifacts.
-                    (pl.col("iv_close") - pl.col("rv_1h")).alias("iv_minus_rv_1h"),
-                    (pl.col("iv_close") - pl.col("rv_1d")).alias("iv_minus_rv_1d"),
-                    pl.when(pl.col("rv_1h") > 0.0)
-                    .then(pl.col("iv_close") / pl.col("rv_1h"))
-                    .otherwise(None)
-                    .alias("iv_rv_ratio_1h"),
-                    pl.when(pl.col("rv_1d") > 0.0)
-                    .then(pl.col("iv_close") / pl.col("rv_1d"))
-                    .otherwise(None)
-                    .alias("iv_rv_ratio_1d"),
-                    # QC-01: unit- and horizon-compatible comparison. Both sides are
-                    # annualized volatility percentage points over a 30-day horizon,
-                    # so subtraction and division are financially interpretable.
                     (pl.col("iv_30d_annualized_pct") - pl.col("rv_30d_annualized_pct")).alias("iv_rv_spread_30d_pct"),
                     pl.when(pl.col("rv_30d_annualized_pct") > 0.0)
                     .then(pl.col("iv_30d_annualized_pct") / pl.col("rv_30d_annualized_pct"))
@@ -413,10 +397,10 @@ def build_iv_rv_1m_feature_for_symbol(
                 ]
             )
             .sort(["exchange", "symbol", "timestamp_m1"])
-            .with_columns(_rolling_zscore_expr(pl, "iv_minus_rv_1d", "1d").alias("iv_rv_zscore_1d"))
+            .with_columns(_rolling_zscore_expr(pl, "iv_rv_spread_30d_pct", "1d").alias("iv_rv_zscore_1d"))
         )
         feature = feature.with_columns(
-            pl.Series("iv_rv_percentile_30d", _rolling_percentile_30d(feature, "iv_minus_rv_1d"))
+            pl.Series("iv_rv_percentile_30d", _rolling_percentile_30d(feature, "iv_rv_spread_30d_pct"))
         )
         # QC-02: the buffered frame spans the lookback window plus the target month
         # so rolling functions above see the required trailing context; trim back to

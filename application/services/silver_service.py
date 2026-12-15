@@ -385,9 +385,6 @@ def _discover_empty_minute_months(
     for path in root.glob("year=*/month=*"):
         if path.name.startswith("month=") and any(path.glob("date=*/empty_minutes.parquet")):
             months.add(path.name.split("=", 1)[1])
-    for path in root.glob("month=*"):
-        if path.name.startswith("month=") and any(path.glob("date=*/empty_minutes.parquet")):
-            months.add(path.name.split("=", 1)[1])
     return sorted(months)
 
 
@@ -439,10 +436,6 @@ def discover_months(
         return []
     months: set[str] = set()
     for path in root.glob("year=*/month=*"):
-        name = path.name
-        if name.startswith("month="):
-            months.add(name.split("=", 1)[1])
-    for path in root.glob("month=*"):
         name = path.name
         if name.startswith("month="):
             months.add(name.split("=", 1)[1])

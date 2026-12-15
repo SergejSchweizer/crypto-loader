@@ -208,7 +208,7 @@ class ReconciliationAdapter(Protocol):
     def certify_serving_gold(
         self, intervals: tuple[CompletenessInterval, ...], *, source_changed: bool
     ) -> tuple[GoldCertification, ...]:
-        """Rebuild affected Gold and certification-only republish current legacy Gold."""
+        """Rebuild affected Gold and republish the current certified Gold artifacts."""
 
         ...
 

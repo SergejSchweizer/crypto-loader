@@ -15,8 +15,8 @@ from application.services.fetch_service import (
     _filter_chunk_callback,
     _filter_rows_by_start_bound,
     _heartbeat_seconds,
-    _ranges_in_random_order,
     _run_with_optional_timeout,
+    _sorted_missing_ranges,
     _split_range_into_trade_windows,
     _split_range_into_utc_days,
     _task_timeout_seconds,
@@ -83,9 +83,14 @@ def test_fetch_candle_tasks_parallel_splits_success_and_errors() -> None:
     )
 
     def fake_symbol_fetcher(
-        exchange: str, market: str, symbol: str, timeframe: str, lake_root: str
+        exchange: str,
+        market: str,
+        symbol: str,
+        timeframe: str,
+        lake_root: str,
+        on_history_chunk: Any | None = None,
     ) -> list[SpotCandle]:
-        del exchange, market, timeframe, lake_root
+        del exchange, market, timeframe, lake_root, on_history_chunk
         if symbol == "ETHUSDT":
             raise RuntimeError("boom")
         return [candle]
@@ -117,9 +122,14 @@ def test_fetch_open_interest_tasks_parallel_splits_success_and_errors() -> None:
     )
 
     def fake_symbol_fetcher(
-        exchange: str, market: str, symbol: str, timeframe: str, lake_root: str
+        exchange: str,
+        market: str,
+        symbol: str,
+        timeframe: str,
+        lake_root: str,
+        on_history_chunk: Any | None = None,
     ) -> list[OpenInterestPoint]:
-        del exchange, market, timeframe, lake_root
+        del exchange, market, timeframe, lake_root, on_history_chunk
         if symbol == "ETHUSDT":
             raise RuntimeError("boom")
         return [point]
@@ -1219,8 +1229,15 @@ def test_fetch_symbol_funding_bootstrap_with_start_bound_uses_day_range_fetch() 
 def test_fetch_candle_tasks_parallel_records_rows_for_slow_fetcher(monkeypatch: pytest.MonkeyPatch) -> None:
     task = CandleFetchTaskDTO(exchange="deribit", market="spot_ohlcv", symbol="BTCUSDT", timeframe="1m")
 
-    def _slow_fetcher(exchange: str, market: str, symbol: str, timeframe: str, lake_root: str) -> list[SpotCandle]:
-        del exchange, market, symbol, timeframe, lake_root
+    def _slow_fetcher(
+        exchange: str,
+        market: str,
+        symbol: str,
+        timeframe: str,
+        lake_root: str,
+        on_history_chunk: Any | None = None,
+    ) -> list[SpotCandle]:
+        del exchange, market, symbol, timeframe, lake_root, on_history_chunk
         import time
 
         time.sleep(0.05)
@@ -1282,9 +1299,9 @@ def test_heartbeat_seconds_parsing(monkeypatch: pytest.MonkeyPatch) -> None:
     assert _heartbeat_seconds() == 5.0
 
 
-def test_ranges_in_random_order_single_and_multi() -> None:
-    assert _ranges_in_random_order([(1, 2)]) == [(1, 2)]
-    values = _ranges_in_random_order([(1, 2), (3, 4), (5, 6)])
+def test_sorted_missing_ranges_single_and_multi() -> None:
+    assert _sorted_missing_ranges([(1, 2)]) == [(1, 2)]
+    values = _sorted_missing_ranges([(1, 2), (3, 4), (5, 6)])
     assert values == [(1, 2), (3, 4), (5, 6)]
 
 
@@ -1547,7 +1564,7 @@ def test_run_with_optional_timeout_raises_when_worker_exits_without_result(
         )
 
 
-def test_fetch_funding_tasks_parallel_retries_without_history_chunk_when_unsupported() -> None:
+def test_fetch_funding_tasks_parallel_does_not_retry_without_history_chunk() -> None:
     task = FundingFetchTaskDTO(exchange="deribit", symbol="BTCUSDT", timeframe="8h")
     called_with_chunk: list[bool] = []
 
@@ -1568,12 +1585,12 @@ def test_fetch_funding_tasks_parallel_retries_without_history_chunk_when_unsuppo
     )
 
     key = (task.exchange, task.symbol, task.timeframe)
-    assert key in result.rows
-    assert key not in result.errors
-    assert called_with_chunk == [True, False]
+    assert key not in result.rows
+    assert "unexpected keyword argument" in result.errors[key]
+    assert called_with_chunk == [True]
 
 
-def test_fetch_open_interest_tasks_parallel_retries_without_history_chunk_when_unsupported() -> None:
+def test_fetch_open_interest_tasks_parallel_does_not_retry_without_history_chunk() -> None:
     task = OpenInterestFetchTaskDTO(exchange="deribit", symbol="BTCUSDT", timeframe="1m")
     called_with_chunk: list[bool] = []
 
@@ -1594,9 +1611,9 @@ def test_fetch_open_interest_tasks_parallel_retries_without_history_chunk_when_u
     )
 
     key = (task.exchange, task.symbol, task.timeframe)
-    assert key in result.rows
-    assert key not in result.errors
-    assert called_with_chunk == [True, False]
+    assert key not in result.rows
+    assert "unexpected keyword argument" in result.errors[key]
+    assert called_with_chunk == [True]
 
 
 def test_fetch_trade_tasks_parallel_records_errors() -> None:
@@ -1777,7 +1794,7 @@ def test_fetch_funding_tasks_parallel_records_on_task_complete_errors() -> None:
     assert "funding complete boom" in result.errors[key]
 
 
-def test_fetch_candle_tasks_parallel_retries_without_history_chunk_when_unsupported() -> None:
+def test_fetch_candle_tasks_parallel_does_not_retry_without_history_chunk() -> None:
     task = CandleFetchTaskDTO(exchange="deribit", market="spot_ohlcv", symbol="BTCUSDT", timeframe="1m")
     seen_chunk_kwarg: list[bool] = []
 
@@ -1806,9 +1823,9 @@ def test_fetch_candle_tasks_parallel_retries_without_history_chunk_when_unsuppor
     )
 
     key = (task.exchange, task.market, task.symbol, task.timeframe)
-    assert key in result.rows
-    assert key not in result.errors
-    assert seen_chunk_kwarg == [True, False]
+    assert key not in result.rows
+    assert "unexpected keyword argument" in result.errors[key]
+    assert seen_chunk_kwarg == [True]
 
 
 def test_fetch_symbol_open_interest_non_perp_returns_empty() -> None:

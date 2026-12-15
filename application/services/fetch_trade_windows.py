@@ -246,8 +246,7 @@ def trade_windows_in_random_order(
 
     Returns:
         Chronological window list. The historical name is preserved because the
-        fetch service also has day-window helpers with the same compatibility
-        convention.
+        the fetch service also has day-window helpers.
     """
 
     return sorted(split_range_into_trade_windows(start_open_ms, end_open_ms, market=market))

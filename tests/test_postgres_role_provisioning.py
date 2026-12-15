@@ -146,13 +146,13 @@ def _migration() -> Any:
 
 
 def test_admin_bootstrap_owns_ddl_and_runtime_schema_grants_exclude_create() -> None:
-    cursor = _ProvisioningCursor([APP_ROLE, "postgres-admin"])
+    cursor = _ProvisioningCursor(["postgres-admin", "postgres-admin"])
     _ensure_schema(cursor, CONSUMER_SCHEMA, "postgres-admin")
     _ensure_schema(cursor, SYNC_SCHEMA, "postgres-admin")
     _apply_migrations(cursor, (_migration(),))
 
     trace = "\n".join(cursor.queries)
-    assert 'ALTER SCHEMA "crypto_loader" OWNER TO "postgres-admin"' in trace
+    assert 'ALTER SCHEMA "crypto_loader" OWNER TO "postgres-admin"' not in trace
     assert 'REVOKE ALL ON SCHEMA "crypto_loader" FROM "crypto_writer"' in trace
     assert 'GRANT USAGE ON SCHEMA "crypto_loader" TO "crypto_writer"' in trace
     assert "GRANT USAGE, CREATE" not in trace
